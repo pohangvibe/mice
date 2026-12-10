@@ -1,0 +1,29 @@
+/* ---------- MICE edition additions ---------- */
+.snd.lang{right:auto;left:max(10px,env(safe-area-inset-left,0px))}
+.evt{margin:0;background:var(--sun);color:var(--ink);border:3px solid var(--ink);box-shadow:3px 3px 0 var(--ink);padding:6px 12px;
+  font-family:var(--f-body);font-size:clamp(12px,1.9cqw,15px);text-align:center;line-height:1.35}
+.evt small{display:block;font-family:var(--f-display);font-size:11px;letter-spacing:.06em}
+.evt.in{justify-self:center}
+.ic.e{display:grid;place-items:center;font-size:clamp(20px,5.5cqw,28px);background:#e8f0fa}
+.setup{display:grid;gap:12px;background:var(--card);border:3px solid var(--ink);box-shadow:3px 3px 0 var(--ink);padding:12px 14px}
+.setup fieldset{border:0;margin:0;padding:0;display:grid;gap:6px;min-width:0}
+.setup legend{font-family:var(--f-display);font-weight:700;font-size:12px;letter-spacing:.06em;margin-bottom:6px;padding:0}
+.starts{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.choice.sm{padding:8px 10px;gap:10px;box-shadow:2px 2px 0 rgba(29,39,71,.85)}
+.choice.sm b{font-size:14px}.choice.sm small{font-size:12px}
+.choice.sm .ic{width:34px}
+.chips button.on{background:var(--sun)}
+.setup .next{justify-self:end}
+.setup .fine b{color:var(--ink)}
+.perk{display:block;margin-top:4px;font-size:12px;background:#fff4dc;border:2px dashed var(--sun);padding:3px 6px;color:var(--ink)}
+.perk b{font-family:var(--f-display);font-size:10px;letter-spacing:.06em;color:#b45309;margin-right:4px}
+.perk i{font-style:normal;font-family:var(--f-display);font-size:9px;background:var(--ink);color:#fbf5e6;padding:0 4px;margin-left:4px;vertical-align:1px}
+.perkbox,.stay{display:grid;gap:8px;border:3px solid var(--ink);background:var(--card);padding:12px 14px;box-shadow:3px 3px 0 var(--ink)}
+.stay.hot{background:#fff1d6;border-color:#b45309}
+.perkbox .big,.stay .big{justify-self:start;text-decoration:none;font-size:14px}
+.big.alt{background:#fbe9c6;color:var(--ink);box-shadow:4px 4px 0 var(--ink)}
+.code{margin:0;display:flex;align-items:baseline;gap:10px;font-family:var(--f-display);font-size:24px;letter-spacing:.08em;color:var(--navy)}
+.code small{font-family:var(--f-body);font-size:12px;letter-spacing:0;color:var(--ink-soft)}
+details.org p{margin:8px 0 4px;font-size:13px}
+.about a{color:var(--sky)}
+@media (max-width:520px){ .starts{grid-template-columns:1fr} .snd.lang{position:absolute} }
