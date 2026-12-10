@@ -15,7 +15,7 @@ head = re.sub(r'<title>.*?</title>', f'<title>{title}</title>', head)
 head = re.sub(r'(<meta (?:name="description"|property="og:description") content=")[^"]*', lambda m: m.group(1)+desc, head)
 head = re.sub(r'(<meta property="og:title" content=")[^"]*', lambda m: m.group(1)+title, head)
 head = head.replace('https://pohangvibe.github.io/"', 'https://pohangvibe.github.io/mice/"').replace('https://pohangvibe.github.io/preview.png', 'https://pohangvibe.github.io/mice/preview.png')
-extra = (root/'src/extra.css').read_text(encoding='utf-8')
+extra = (root/'src/extra.css').read_text(encoding='utf-8') + '\n' + (root/'src/clean.css').read_text(encoding='utf-8')
 i = head.rindex('</style>'); head = head[:i] + extra + head[i:]
 courses = json.loads(block('d-courses'))
 food = courses['food']

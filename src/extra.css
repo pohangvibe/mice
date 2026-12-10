@@ -86,3 +86,8 @@ details.adjust>.fine{margin:8px 14px 0}
 .vibe.sm .side2{font-family:var(--f-body);font-size:13px;letter-spacing:0;text-transform:none}
 .evt small{text-transform:none}
 @media (max-width:520px){ .tabs button{font-size:11px;padding:8px 2px} .steps li{font-size:8px} .steps li b{font-size:11px} .evt small{font-size:10px} }
+.mode.on{background:#fff5e0;border-color:var(--ink);box-shadow:0 0 0 3px var(--sun),3px 3px 0 var(--ink)}
+.mode.on b::before{content:'▶ ';color:#b45309}
+.steps{grid-template-columns:repeat(5,1fr)}
+.desc.tagl{margin:0;font-size:14px}
+.note>.setup{margin-top:-4px}
