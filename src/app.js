@@ -1,19 +1,18 @@
 (function(){
 // ============================================================
-// Pohang Vibe for MICE — 행사 참가자용 "저녁 코스" 데모
-// 기존 사이트(pohangvibe.github.io)의 장소·식당 데이터와 그림을 그대로 쓰고,
-// 출발 위치·날짜·시간·취향에 맞춰 코스를 브라우저에서 바로 계산한다.
+// Pohang Vibe · MICE edition
+// STEP 00 행사 진입(자동 입력) → 01 취향 → 02 코스(저녁 / 다음 날) → 03 스탬프 → 04 혜택
+// 장소: 기존 사이트 데이터 + 저녁용 장소(카카오맵, 2026-12-10 확인)
 // ============================================================
 const J=id=>JSON.parse(document.getElementById(id).textContent);
-const A=J('d-assets'), PLACES=J('d-places').places, FOOD=J('d-food');
-const placeById=Object.assign(Object.fromEntries(PLACES.map(p=>[p.id,p])),FOOD);
+const A=J('d-assets'), PLACES=J('d-places').places, FOOD=J('d-food'), TYPES=J('d-types'), Q1=J('d-q1'), PAIRS=J('d-pairs');
+const base=Object.assign(Object.fromEntries(PLACES.map(p=>[p.id,p])),FOOD);
 const app=document.getElementById('app'); const $=id=>document.getElementById(id);
 const track=(name,params)=>{ try{ if(typeof window.gtag==='function') window.gtag('event',name,params||{}); }catch(e){} };
-const url=k=>A[k]?`url('${A[k]}')`:(/^https:\/\//.test(k)?`url('${k}')`:'none');
-const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const CURSOR='<svg class="cur" viewBox="0 0 10 10" aria-hidden="true"><path d="M0 0h1v1h1v1h1v1h1v1h1v1h1v1h1v1H5v1h1v1H5v1H4V9H3V8H2v1H1v1H0z" fill="#1d2747"/><path d="M1 2h1v1h1v1h1v1h1v1h1v1H4v1H3V7H2v1H1z" fill="#fff"/></svg>';
-const MAIN_SITE='https://pohangvibe.github.io/';
-const SITE_URL='https://pohangvibe.github.io/mice/';
+const url=k=>A[k]?`url('${A[k]}')`:'none';
+const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const CURSOR='<svg class="cur" viewBox="0 0 10 10" aria-hidden="true"><path d="M0 0h1v1h1v1h1v1h1v1h1v1h1v1H5v1h1v1H5v1H4V9H3V8H2v1H1v1H0z" fill="#1d2747"/><path d="M1 2h1v1h1v1h1v1h1v1h1v1H4v1H3V7H2v1H1z" fill="#fff"/></svg>';
+const MAIN_SITE='https://pohangvibe.github.io/', SITE_URL='https://pohangvibe.github.io/mice/';
 
 // ---------- language ----------
 let LANG=(()=>{ try{ const m=location.search.match(/[?&]lang=(ko|en)/); if(m) return m[1]; const s=localStorage.getItem('pvm-lang'); if(s) return s; }catch(e){}
@@ -23,404 +22,502 @@ const tx=o=>o==null?'':(typeof o==='string'?o:(o[LANG]||o.en));
 const won=n=>LANG==='ko'?`${n.toLocaleString('ko-KR')}원`:`₩${n.toLocaleString('en-US')}`;
 document.documentElement.lang=LANG;
 
-// ---------- events (행사별 안내 페이지: 주소 끝 ?event=코드) ----------
-const EVENTS={
-  hackathon:{name:{en:'2026 Pohang MICE Startup Hackathon',ko:'2026 포항 MICE 창업 해커톤'},venue:'stayhotel',date:'2026-12-11',
-    host:{en:'Handong Global University',ko:'한동대학교'}},
-  sample:{name:{en:'Sample International Conference (demo)',ko:'샘플 국제학술대회 (데모)'},venue:'jigok',date:null,
-    host:{en:'Sample organizer',ko:'샘플 주최사'}}
-};
-const EVENT_ID=(()=>{ const m=location.search.match(/[?&]event=([a-z0-9-]+)/i); return m&&EVENTS[m[1].toLowerCase()]?m[1].toLowerCase():null; })();
-const EVENT=EVENT_ID?EVENTS[EVENT_ID]:null;
-
-// ---------- start points (행사장·숙소) ----------
-const STARTS=[
-  {id:'stayhotel',lat:36.0249,lng:129.3676,zone:null,emoji:'🏨',name:{en:'Stay Hotel Pohang',ko:'포항 스테이호텔'},sub:{en:'Haedo-dong · near Pohang Canal',ko:'해도동 · 포항운하 근처'}},
-  {id:'beach',lat:36.0565,lng:129.3790,zone:'Y',emoji:'🌊',name:{en:'Yeongildae Beach hotels',ko:'영일대 해변 숙소'},sub:{en:'Beachfront hotels and guesthouses',ko:'해변 앞 호텔·게스트하우스'}},
-  {id:'jigok',lat:36.0133,lng:129.3213,zone:null,emoji:'🏛',name:{en:'POSCO International Center · POSTECH',ko:'포스코국제관 · 포스텍'},sub:{en:'Jigok-dong conference area',ko:'지곡동 학회·행사장'}},
-  {id:'station',lat:36.0712,lng:129.3406,zone:'S',emoji:'🚉',name:{en:'Pohang Station (KTX)',ko:'포항역 (KTX)'},sub:{en:'If you are heading home by train',ko:'기차로 돌아가는 경우'}}
-];
-const startById=Object.fromEntries(STARTS.map(s=>[s.id,s]));
-
-// ---------- evening places ----------
-// zone: 버스 구간(Y=영일대, D=시내 중앙상가, R=철길숲·대잠, S=포항역). score: 취향별 점수(바다·맛·이야기·휴식)
-const summer=mo=>mo>=4&&mo<=10;
-const EVE={
-  yeongildae:{zone:'Y',stay:50,night:true,score:{ocean:3,food:1,culture:1,relax:3},hours:()=>[0,1800],
-    ko:{name:'영일대 해수욕장',why:'바다 위 누각 영일정과 포스코 제철소 야경을 함께 볼 수 있는 도심 해변입니다.',hours:'24시간 개방',cost:'무료',time:'약 50분'},
-    en:{time:'About 50 min'}},
-  spacewalk:{zone:'Y',stay:45,score:{ocean:3,food:0,culture:1,relax:1},
-    hours:(d)=>{const we=d.dow===0||d.dow===6; return summer(d.month)?[600,we?1260:1200]:[600,we?1080:1020];},
-    closed:d=>d.dow===1&&d.day<=7,
-    ko:{name:'환호공원 스페이스워크',why:'롤러코스터 모양의 333m 철제 산책로로, 영일만이 한눈에 내려다보입니다.',hours:'11–3월 평일 10:00–17:00, 주말 10:00–18:00 / 4–10월 평일 10:00–20:00, 주말 10:00–21:00 · 매월 첫째 월요일 휴무',cost:'무료',time:'약 45분'},
-    en:{time:'About 45 min'}},
-  'steel-art':{zone:'Y',stay:45,score:{ocean:0,food:0,culture:3,relax:1},hours:d=>[600,summer(d.month)?1140:1080],closed:d=>d.dow===1,
-    ko:{name:'포항시립미술관',why:'철강 도시 포항의 정체성을 담은 현대미술관으로, 스페이스워크에서 걸어갈 수 있습니다.',hours:'10:00–18:00 (11–3월), 10:00–19:00 (4–10월) · 월요일 휴관',cost:'무료 (일부 특별전 유료)',time:'약 45분'},
-    en:{time:'About 45 min'}},
-  jukdo:{zone:'D',stay:45,score:{ocean:1,food:3,culture:2,relax:0},hours:()=>[480,1230],
-    ko:{name:'죽도시장',why:'포항 최대의 수산시장으로 물회, 대게, 회를 맛볼 수 있습니다.',hours:'08:00–22:00 (저녁에는 일찍 닫는 가게가 많음)',cost:'구경은 무료',time:'약 45분'},
-    en:{time:'About 45 min',note:'Many stalls close early in the evening'}},
-  canal:{zone:'D',stay:35,night:true,score:{ocean:2,food:0,culture:1,relax:2},hours:()=>[0,1800],
-    ko:{name:'포항운하',why:'형산강과 옛 항구를 잇는 1.3km 운하로, 물길을 따라 산책로가 이어집니다.',hours:'산책로 상시 개방 · 크루즈는 낮에만 운항',cost:'산책 무료',time:'약 35분 산책'},
-    en:{time:'About 35 min walk',hours:'Canal path open all the time · Cruises run in the daytime only',cost:'Free to walk'}},
-  warship:{zone:'D',stay:40,score:{ocean:1,food:0,culture:2,relax:0},hours:()=>[540,1080],
-    ko:{name:'포항함 체험관',why:'운하에 정박한 1,200톤급 퇴역 초계함으로, 갑판과 선실, 함교를 직접 둘러볼 수 있습니다.',hours:'09:00–18:00',cost:'무료',time:'약 40분'},
-    en:{time:'About 40 min'}},
-  railforest:{zone:'R',stay:40,night:true,score:{ocean:0,food:0,culture:2,relax:3},hours:()=>[0,1800],
-    ko:{name:'철길숲 · 불의 정원',why:'옛 철길을 4.3km 도심 숲길로 바꾼 곳으로, 공사 중 터져 나온 천연가스 불꽃이 지금도 타오르고 있습니다.',hours:'상시 개방',cost:'무료',time:'약 40분'},
-    en:{time:'About 40 min'}}
-};
-// ---------- restaurants & cafés (영업시간: 분 단위, lo = 마지막 입장/주문 기준) ----------
-const FD={
-  'f-hwanyeo':{zone:'Y',open:960,lo:1170,closed:[],ko:{menu:'물회',why:'설머리 물회 거리의 대표 물회집입니다.',hours:'09:30–22:00 (브레이크 15:00–16:00), 라스트오더 19:30'}},
-  'f-mukdori':{zone:'Y',open:600,lo:1560,closed:[],ko:{menu:'대게·해산물 세트',why:'영일대 해변 근처 해산물 식당. 카카오맵 4.5점(리뷰 144개).',hours:'10:00–05:00'}},
-  'f-pogal':{zone:'Y',open:690,lo:1440,closed:[],ko:{menu:'갈비',why:'영일대 해변 근처 갈빗집. 카카오맵 4.0점(리뷰 316개).',hours:'11:30–01:00'}},
-  'f-suhyang':{zone:'D',open:630,lo:1170,closed:[3],ko:{menu:'물회',why:'죽도시장 안 횟집. 카카오맵 4.3점(리뷰 141개).',hours:'10:30–20:00, 라스트오더 19:30 · 수요일 휴무'}},
-  'f-yeonggwang':{zone:'D',open:600,lo:1260,closed:[],ko:{menu:'대게 (세트는 보통 2인 이상)',why:'죽도시장의 대게·회 전문점. 카카오맵 4.0점(리뷰 56개).',hours:'10:00–22:00'}},
-  'f-janggi':{zone:'D',open:900,lo:1110,closed:[1],ko:{menu:'소고기 곰탕',why:'죽도시장 근처의 65년 된 곰탕집입니다.',hours:'08:00–19:00 (브레이크 14:00–15:00) · 월요일 휴무'}},
-  'f-sushimura':{zone:'R',open:1070,lo:1230,closed:[0],ko:{menu:'초밥 세트',why:'철길숲 근처 초밥집. 카카오맵 4.2점(리뷰 64개).',hours:'12:00–21:00 (브레이크 14:00–17:50), 라스트오더 20:30 · 일요일 휴무'}},
-  'f-biryong':{zone:'R',open:990,lo:1230,closed:[],ko:{menu:'통오징어 짬뽕',why:'철길숲 근처 중식당. 카카오맵 3.5점(리뷰 42개).',hours:'11:00–21:00 (브레이크 15:30–16:30)'}},
-  'f-obremen':{zone:'Y',open:600,lo:1320,closed:[],ko:{menu:'디저트·커피',why:'환호공원 근처 해안도로의 디저트 카페. 카카오맵 4.0점(리뷰 168개).',hours:'10:00–22:30, 라스트오더 22:00'}},
-  'f-ohuae':{zone:'Y',open:660,lo:1290,closed:[1],ko:{menu:'커피',why:'설머리 물회 거리 해안도로의 카페. 카카오맵 4.1점(리뷰 44개).',hours:'11:00–22:00 · 월요일 휴무'}},
-  'f-simin':{zone:'D',open:540,lo:1290,closed:[],ko:{menu:'옛날 빵',why:'죽도시장 근처의 오래된 빵집. 카카오맵 3.9점(리뷰 142개).',hours:'09:00–22:00'}},
-  'f-deporch':{zone:'R',open:600,lo:1290,closed:[],ko:{menu:'커피',why:'철길숲 근처 카페. 카카오맵 4.2점(리뷰 33개).',hours:'10:00–22:00, 라스트오더 21:30'}}
-};
-const DINNERS=Object.keys(FD).filter(id=>FOOD[id]&&FOOD[id].kind==='food');
-const CAFES=Object.keys(FD).filter(id=>FOOD[id]&&FOOD[id].kind==='cafe');
-// 제휴 혜택 예시 (실제 제휴 아님 — 화면에 DEMO로 표시)
-const PERK={food:{en:'Event guests: 10% off (show this screen)',ko:'행사 참가자 10% 할인 (이 화면 제시)'},cafe:{en:'Event guests: free size-up',ko:'행사 참가자 사이즈 업 무료'}};
-
-// ---------- travel (기존 사이트의 카카오 경로 데이터로 맞춘 추정식) ----------
-function hv(a,b){const R=6371,r=Math.PI/180,dl=(b.lat-a.lat)*r,dn=(b.lng-a.lng)*r;
-  const x=Math.sin(dl/2)**2+Math.cos(a.lat*r)*Math.cos(b.lat*r)*Math.sin(dn/2)**2; return 2*R*Math.asin(Math.sqrt(x));}
-const BUS={ 'D-Y':{line:'207',ride:18,fare:1200}, 'D-R':{line:'207',ride:26,fare:1200}, 'R-Y':{line:'207',ride:31,fare:1200},
-  'S-Y':{line:'9000',ride:21,fare:1600}, 'D-S':{line:'305',ride:29,fare:1200}, 'R-S':{line:'305 → 207',ride:47,fare:1200} };
-const STOPNAME={Y:{en:'Woobang Beach Town',ko:'우방비치타운'},D:{en:'Jungang Shopping Street',ko:'중앙상가'},R:{en:'Daejam Intersection',ko:'대잠사거리'},S:{en:'Pohang Station',ko:'포항역'}};
-const ptOf=id=>startById[id]||placeById[id];
-const zoneOf=id=>startById[id]?startById[id].zone:(EVE[id]||FD[id]||{}).zone||null;
-const legMemo={};
-function leg(a,b,mode){ const k=a+'>'+b+'>'+mode; if(legMemo[k]) return legMemo[k];
-  const pa=ptOf(a), pb=ptOf(b), d=hv(pa,pb); let r;
-  const taxiMin=Math.round(6+1.67*d), taxiFare=Math.round((3550+1375*d)/100)*100;
-  if(d<=1.3){ const m=Math.max(2,Math.round(d*1000*1.3/70)); r={kind:'walk',min:m,fare:0,dist:Math.round(d*1.3*100)*10}; }
-  else{ const za=zoneOf(a), zb=zoneOf(b), bk=[za,zb].sort().join('-'), bus=mode==='bus'&&za&&zb&&za!==zb?BUS[bk]:null;
-    if(bus){ const fwd=za<zb; r={kind:'bus',min:bus.ride+12,ride:bus.ride,line:fwd?bus.line:bus.line.split(' → ').reverse().join(' → '),fare:bus.fare,from:za,to:zb,taxiMin,taxiFare}; }
-    else r={kind:'taxi',min:taxiMin,fare:taxiFare,noBus:mode==='bus'}; }
-  return legMemo[k]=r; }
-function legText(m){ if(!m) return '';
-  if(m.kind==='walk') return L(`🚶 Walk ${m.min} min · ${m.dist} m`,`🚶 도보 ${m.min}분 · ${m.dist}m`);
-  if(m.kind==='bus') return L(`🚌 Bus ${m.line} · ${m.ride} min (${STOPNAME[m.from].en} → ${STOPNAME[m.to].en}) · ${won(m.fare)} — or taxi ${m.taxiMin} min, about ${won(m.taxiFare)}`,
-    `🚌 ${m.line}번 버스 · ${m.ride}분 (${STOPNAME[m.from].ko} → ${STOPNAME[m.to].ko}) · ${won(m.fare)} — 택시는 ${m.taxiMin}분, 약 ${won(m.taxiFare)}`);
-  return L(`🚕 Taxi ${m.min} min · about ${won(m.fare)}${m.noBus?' (no simple bus on this stretch)':''}`,`🚕 택시 ${m.min}분 · 약 ${won(m.fare)}${m.noBus?' (편한 버스 노선 없음)':''}`); }
-
-// ---------- time helpers ----------
+// ---------- time ----------
 const hm=t=>{t=((t%1440)+1440)%1440; return String(Math.floor(t/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0');};
 const DOW={en:['Sun','Mon','Tue','Wed','Thu','Fri','Sat'],ko:['일','월','화','수','목','금','토']};
-function dayInfo(iso){ const [y,m,d]=iso.split('-').map(Number); const dt=new Date(y,m-1,d); return {iso,dow:dt.getDay(),month:m,day:d}; }
+const dayInfo=iso=>{ const [y,m,d]=iso.split('-').map(Number); const dt=new Date(y,m-1,d); return {iso,dow:dt.getDay(),month:m,day:d}; };
 const isoOf=dt=>`${dt.getFullYear()}-${String(dt.getMonth()+1).padStart(2,'0')}-${String(dt.getDate()).padStart(2,'0')}`;
-function dayChoices(){ const out=[], now=new Date(); for(let i=0;i<7;i++){ const dt=new Date(now.getFullYear(),now.getMonth(),now.getDate()+i); out.push(isoOf(dt)); }
-  if(EVENT&&EVENT.date&&!out.includes(EVENT.date)) out.unshift(EVENT.date); return out; }
-function dayLabel(iso,i){ const d=dayInfo(iso); const base=`${DOW[LANG][d.dow]} ${d.month}/${d.day}`;
-  const today=isoOf(new Date()); if(iso===today) return L('Today','오늘')+` · ${base}`; return base; }
+const addDays=(iso,n)=>{ const [y,m,d]=iso.split('-').map(Number); return isoOf(new Date(y,m-1,d+n)); };
+const dayLabel=iso=>{ const d=dayInfo(iso); return `${d.month}/${d.day} (${DOW[LANG][d.dow]})`; };
+const SUNSET=[0,1060,1090,1115,1140,1165,1185,1185,1160,1120,1080,1050,1040]; // 월별 대략 일몰 시각(분)
+const summer=mo=>mo>=4&&mo<=10;
 
-// ---------- planner ----------
-function plan(o){ // o: {start, date, from, hours, interest, food, mode}
-  const d=dayInfo(o.date), t0=o.from, tEnd=o.from+o.hours*60-10; // 10분은 여유로 남김
-  const maxPlaces=o.hours<=2?1:o.hours===3?2:3, wantCafe=o.food==='cafe'||o.hours>=3;
-  const places=Object.keys(EVE).filter(id=>!(EVE[id].closed&&EVE[id].closed(d)));
-  const dinners=DINNERS.filter(id=>!FD[id].closed.includes(d.dow)), cafes=CAFES.filter(id=>!FD[id].closed.includes(d.dow));
-  const sunset=summer(d.month)?1170:1050;
-  let best=null; const items=[...places,...dinners,...(wantCafe?cafes:[])];
-  // 깊이 우선 탐색: 시간이 넘치는 순간 가지를 자르므로 조합이 많아도 빠르다
-  const dfs=(prev,t,used,stops,sc,travel,wait,nP,hasD,hasC)=>{
-    if(stops.length){ const back=leg(prev,o.start,o.mode), end=t+back.min;
-      if(end<=tEnd){ const tr=travel+back.min; const tot=sc+nP*4-tr*0.8-wait*0.3-Math.max(0,tEnd-end-40)*0.08-(hasD?0:60)-(o.food==='cafe'&&!hasC?30:0);
-        if(!best||tot>best.score) best={stops:stops.slice(),back,end,score:tot,travel:tr}; } }
-    for(const id of items){ if(used.has(id)) continue; const isP=!!EVE[id], kind=isP?null:FOOD[id].kind;
-      if(isP&&nP>=maxPlaces) continue; if(kind==='food'&&hasD) continue; if(kind==='cafe'&&hasC) continue; if(kind==='cafe'&&!hasD) continue;
-      const m=leg(prev,id,o.mode); let arr=t+m.min, w=0, add=0, lv;
-      if(isP){ const [op,cl]=EVE[id].hours(d); if(arr<op){ if(op-arr>20) continue; w=op-arr; arr=op; } lv=arr+EVE[id].stay; if(lv>cl) continue;
-        add=EVE[id].score[o.interest]*10+(EVE[id].night&&arr>=sunset?3:0); }
-      else { const f=FD[id]; if(arr<f.open){ if(f.open-arr>20) continue; w=f.open-arr; arr=f.open; } if(arr>f.lo) continue; lv=arr+(kind==='food'?60:30);
-        if(kind==='food'){ const tags=FOOD[id].tags||[]; add=8;
-          if(o.food==='seafood'&&tags.includes('seafood')) add+=14; if(o.food==='market'&&tags.includes('market')) add+=14; if(o.food==='familiar'&&tags.includes('familiar')) add+=14;
-          if(o.interest==='food'&&(tags.includes('seafood')||tags.includes('market'))) add+=5; add-=Math.abs(arr-1110)*0.04; }
-        else add=(o.food==='cafe'?14:4)+((FOOD[id].tags||[]).includes('oceancafe')&&o.interest==='ocean'?3:0); }
-      if(lv+leg(id,o.start,o.mode).min>tEnd) continue;
-      used.add(id); stops.push({id,arr,lv,leg:m});
-      dfs(id,lv,used,stops,sc+add,travel+m.min,wait+w,nP+(isP?1:0),hasD||kind==='food',hasC||kind==='cafe');
-      stops.pop(); used.delete(id); } };
-  dfs(o.start,t0,new Set(),[],0,0,0,0,false,false);
+// ---------- 행사장·숙소·역 ----------
+const PTS={
+  stay:{lat:36.0249,lng:129.3676,emoji:'🏨',name:{en:'Stay Hotel Pohang',ko:'포항 스테이호텔'}},
+  lahan:{lat:36.0616,lng:129.3786,zone:'Y',emoji:'🏨',name:{en:'Lahan Hotel Pohang',ko:'라한호텔 포항'}},
+  poscointl:{lat:36.0133,lng:129.3213,emoji:'🏛',name:{en:'POSCO International Center',ko:'포스코국제관'}},
+  station:{lat:36.0712,lng:129.3406,zone:'S',emoji:'🚉',name:{en:'Pohang Station (KTX)',ko:'포항역 (KTX)'}},
+  terminal:{lat:36.0132,lng:129.3501,emoji:'🚌',name:{en:'Pohang Bus Terminal',ko:'포항 시외버스터미널'}}
+};
+const HOTELS=['stay','lahan'], ENDS=['station','terminal'];
+
+// ---------- 행사 (주최사가 등록하는 정보 → QR로 자동 입력) ----------
+const EVENTS={
+  hackathon:{name:{en:'2026 Pohang MICE Startup Hackathon',ko:'2026 포항 MICE 창업 해커톤'},real:true,venue:'stay',hotel:'stay',
+    sched:{en:'Fri 12/11 16:30 – Sat 12/12 12:00 · Stay Hotel Pohang',ko:'12/11(금) 16:30 – 12/12(토) 12:00 · 포항 스테이호텔'},
+    evening:{date:'2026-12-11',from:1080,until:1320,note:{en:'The hackathon runs overnight, so set this to any free time you get.',ko:'밤샘 일정이라, 자유 시간이 생기면 그 시간에 맞춰 조정하세요.'}},
+    nextday:{date:'2026-12-12',from:720,start:'stay',until:1080,recommended:true,note:{en:'Dismissal at 12:00 on Saturday. Look around before your train home.',ko:'토요일 12:00 해산. 돌아가는 기차 전까지 둘러보세요.'}}},
+  conference:{name:{en:'Pohang International Smart Materials Conference',ko:'포항 국제 스마트소재 학술대회'},real:false,venue:'poscointl',hotel:'lahan',
+    sched:{en:'Wed 3/10 – Fri 3/12/2027 · sessions end 17:30 · POSCO International Center',ko:'2027. 3/10(수) – 3/12(금) · 매일 17:30 종료 · 포스코국제관'},
+    evening:{date:'2027-03-10',from:1080,until:1320,recommended:true,note:{en:'Sessions end at 17:30 every day.',ko:'세션은 매일 17:30에 끝나요.'}},
+    nextday:{date:'2027-03-13',from:660,start:'lahan',until:1020,note:{en:'The conference ends on Friday. Stay Saturday and look around after check-out.',ko:'금요일에 끝나는 행사예요. 토요일 체크아웃 후 둘러보고 돌아가세요.'}}}
+};
+const EVENT_ID=(()=>{ const m=location.search.match(/[?&]event=([a-z0-9-]+)/i); return m&&EVENTS[m[1].toLowerCase()]?m[1].toLowerCase():null; })();
+
+// ---------- 장소 ----------
+// kind: sight | food | bar | cafe · v=[바다,맛,이야기,자연] 취향 점수(0~2) · win=[[입장 가능 시각, 마지막 입장·주문]] (분, 자정 이후는 +1440)
+const K=(id,o)=>Object.assign({id},o);
+const ALLDAY=()=>[[0,1800]];
+const VENUES=[
+  // 명소 (기존 사이트 데이터)
+  K('yeongildae',{kind:'sight',stay:50,night:true,mood:'any',zone:'Y',win:ALLDAY,ko:{why:'바다 위 누각 영일정과 포스코 제철소 야경을 함께 볼 수 있는 도심 해변입니다.',hours:'24시간'}}),
+  K('spacewalk',{kind:'sight',stay:50,mood:'lively',zone:'Y',win:d=>{const we=d.dow===0||d.dow===6; return [[600,(summer(d.month)?(we?1260:1200):(we?1080:1020))-50]];},closed:d=>d.dow===1&&d.day<=7,
+    ko:{why:'롤러코스터 모양의 333m 철제 산책로로, 영일만이 한눈에 내려다보입니다.',hours:'11–3월 평일 10:00–17:00, 주말 ~18:00 / 4–10월 평일 ~20:00, 주말 ~21:00 · 매월 첫째 월요일 휴무'}}),
+  K('steel-art',{kind:'sight',stay:50,mood:'calm',zone:'Y',win:d=>[[600,(summer(d.month)?1140:1080)-50]],closed:d=>d.dow===1,ko:{why:'철강 도시 포항의 정체성을 담은 현대미술관으로, 스페이스워크에서 걸어갈 수 있습니다.',hours:'10:00–18:00 (4–10월 ~19:00) · 월요일 휴관'}}),
+  K('jukdo',{kind:'sight',stay:50,mood:'lively',zone:'D',win:()=>[[480,1230]],ko:{why:'포항 최대의 수산시장으로 물회, 대게, 회를 맛볼 수 있습니다.',hours:'08:00–22:00 (저녁엔 일찍 닫는 가게가 많음)'}}),
+  K('canal',{kind:'sight',stay:40,night:true,mood:'calm',zone:'D',win:ALLDAY,ko:{why:'형산강과 옛 항구를 잇는 1.3km 운하로, 물길을 따라 산책로가 이어집니다.',hours:'산책로 상시 개방 · 크루즈 약 10:20–16:50'}}),
+  K('warship',{kind:'sight',stay:40,mood:'any',zone:'D',win:()=>[[540,1040]],ko:{why:'운하에 정박한 1,200톤급 퇴역 초계함으로, 갑판과 선실, 함교를 둘러볼 수 있습니다.',hours:'09:00–18:00'}}),
+  K('railforest',{kind:'sight',stay:40,night:true,mood:'calm',zone:'R',win:ALLDAY,ko:{why:'옛 철길을 4.3km 도심 숲길로 바꾼 곳으로, 공사 중 터져 나온 천연가스 불꽃이 지금도 타오릅니다.',hours:'상시 개방'}}),
+  K('homigot',{kind:'sight',stay:45,mood:'any',day:true,win:ALLDAY,ko:{why:'한반도에서 해가 가장 먼저 뜨는 곳으로, 바다 위 \'상생의 손\' 조형물이 상징입니다.',hours:'24시간'}}),
+  K('lighthouse-museum',{kind:'sight',stay:50,mood:'calm',day:true,win:()=>[[540,1050]],closed:d=>d.dow===1,ko:{why:'호미곶에 있는 국내 유일의 등대 박물관입니다.',hours:'09:00–18:00 (입장 17:30까지) · 월요일 휴관'}}),
+  K('guryongpo-street',{kind:'sight',stay:50,mood:'any',day:true,win:()=>[[540,1080]],ko:{why:'1920년대 일본인 가옥이 남아 있는 거리로, 드라마 \'동백꽃 필 무렵\' 촬영지입니다.',hours:'상시 개방 (가게는 대체로 18시 전후 마감)'}}),
+  K('guryongpo-port',{kind:'sight',stay:30,mood:'lively',day:true,win:ALLDAY,ko:{why:'대게와 과메기로 유명한 동해안의 큰 어항입니다.',hours:'상시 개방'}}),
+  K('jusangjeolli',{kind:'sight',stay:30,mood:'calm',day:true,win:ALLDAY,ko:{why:'바닷가에 부채꼴로 펼쳐진 주상절리입니다.',hours:'상시 개방'}}),
+  K('gwamegi',{kind:'sight',stay:40,mood:'calm',day:true,win:()=>[[540,1050]],closed:d=>d.dow===1,ko:{why:'포항 겨울 별미 과메기의 역사와 만드는 법을 보여 주는 박물관입니다.',hours:'09:00–18:00 · 월요일 휴관'}}),
+  K('yeonorang',{kind:'sight',stay:60,mood:'calm',day:true,win:ALLDAY,ko:{why:'연오랑세오녀 설화를 테마로 한 바닷가 공원입니다.',hours:'공원 상시 개방 · 귀비고 10:00–18:00 (월요일 휴관)'}}),
+  K('damupo',{kind:'sight',stay:40,mood:'calm',day:true,win:()=>[[540,1080]],ko:{why:'흰 벽과 바다가 어우러진 작은 해안 마을로, 해녀 체험이 가능합니다.',hours:'09:00–18:00'}}),
+  K('igari',{kind:'sight',stay:40,mood:'any',day:true,win:d=>[[540,(d.month>=6&&d.month<=8?1200:1080)-40]],ko:{why:'닻 모양의 바다 위 전망대입니다.',hours:'09:00–18:00 (6–8월 ~20:00)'}}),
+  K('naeyeonsan',{kind:'sight',stay:120,mood:'calm',day:true,win:d=>[[480,SUNSET[d.month]-120]],ko:{why:'보경사 옆 계곡을 따라 폭포가 이어지는 산입니다.',hours:'상시 개방 (해 지기 전 하산 권장)'}}),
+  K('yeonsan-spa',{kind:'sight',stay:90,mood:'calm',day:true,win:()=>[[330,1200]],ko:{why:'내연산 아래의 온천 공원입니다.',hours:'05:30–21:00 (입장 20:00까지)'}}),
+  K('robolife',{kind:'sight',stay:50,mood:'any',day:true,win:()=>[[600,990]],closed:d=>d.dow===0||d.dow===1,ko:{why:'로봇 기술을 직접 보고 체험하는 박물관입니다.',hours:'10:00–18:00 (매표 16:30까지) · 일·월요일 휴관'}}),
+  K('gongjin-market',{kind:'sight',stay:45,mood:'lively',day:true,win:()=>[[540,780]],closed:d=>![1,6,11,16,21,26].includes(d.day),ko:{why:'끝자리 1·6일에 열리는 바닷가 오일장입니다.',hours:'장날(1·6·11·16·21·26일) 오전'}}),
+  // 명소 (새로 추가)
+  K('songdo',{kind:'sight',stay:30,night:true,mood:'calm',v:[2,0,0,1],win:ALLDAY,lat:36.0345,lng:129.3808,isNew:true,kakao:'8125413',art:'ic_wave',
+    name:{en:'Songdo Beach',ko:'송도해수욕장'},why:{en:'A quiet city beach next to the canal, with the steelworks lights across the water at night. Rated 4.3 on Kakao Map (43).',ko:'포항운하 옆의 조용한 도심 해변으로, 밤에는 바다 건너 제철소 불빛이 보입니다. 카카오맵 4.3점(43건).'},
+    hours:{en:'Open all the time',ko:'상시 개방'}}),
+  // 식당 (기존)
+  K('f-hwanyeo',{kind:'food',meal:'LD',food:['seafood'],zone:'Y',mood:'any',win:()=>[[660,900],[960,1170]],ko:{menu:'물회',why:'설머리 물회 거리의 대표 물회집입니다.',hours:'09:30–19:30 (브레이크 15:00–16:00)'}}),
+  K('f-mukdori',{kind:'food',meal:'LD',food:['seafood'],zone:'Y',mood:'lively',group:true,drink:true,win:()=>[[600,1500]],ko:{menu:'대게·해산물 세트',why:'영일대 해변 근처 해산물 식당. 카카오맵 4.5점(144건).',hours:'10:00–05:00'}}),
+  K('f-pogal',{kind:'food',meal:'LD',food:['meat'],zone:'Y',mood:'lively',group:true,drink:true,win:()=>[[690,1440]],ko:{menu:'갈비',why:'영일대 해변 근처 갈빗집. 카카오맵 4.0점(318건).',hours:'11:30–01:00'}}),
+  K('f-suhyang',{kind:'food',meal:'LD',food:['seafood','market'],zone:'D',mood:'any',win:()=>[[630,1170]],closed:d=>d.dow===3,ko:{menu:'물회',why:'죽도시장 안 횟집. 카카오맵 4.3점(141건).',hours:'10:30–20:00 · 수요일 휴무'}}),
+  K('f-yeonggwang',{kind:'food',meal:'LD',food:['seafood','market'],zone:'D',mood:'lively',group:true,drink:true,win:()=>[[600,1260]],ko:{menu:'대게 (세트는 보통 2인 이상)',why:'죽도시장의 대게·회 전문점. 카카오맵 4.0점(56건).',hours:'10:00–22:00'}}),
+  K('f-janggi',{kind:'food',meal:'LD',food:['market','familiar'],zone:'D',mood:'calm',win:()=>[[480,840],[900,1110]],closed:d=>d.dow===1,ko:{menu:'소고기 곰탕',why:'죽도시장 근처의 65년 된 곰탕집입니다.',hours:'08:00–19:00 (브레이크 14:00–15:00) · 월요일 휴무'}}),
+  K('f-daehwa',{kind:'food',meal:'L',food:['market'],zone:'D',mood:'any',win:()=>[[360,930]],closed:d=>d.dow===0,ko:{menu:'보리밥',why:'죽도시장 안 아침 일찍 여는 밥집. 카카오맵 4.2점(107건).',hours:'06:00–16:00 · 일요일 휴무'}}),
+  K('f-sushimura',{kind:'food',meal:'LD',food:['seafood','familiar'],zone:'R',mood:'calm',win:()=>[[720,840],[1070,1230]],closed:d=>d.dow===0,ko:{menu:'초밥 세트',why:'철길숲 근처 초밥집. 카카오맵 4.2점(64건).',hours:'12:00–21:00 (브레이크 14:00–17:50) · 일요일 휴무'}}),
+  K('f-biryong',{kind:'food',meal:'LD',food:['familiar'],zone:'R',mood:'any',win:()=>[[660,930],[990,1230]],ko:{menu:'통오징어 짬뽕',why:'철길숲 근처 중식당. 카카오맵 3.5점(42건).',hours:'11:00–21:00 (브레이크 15:30–16:30)'}}),
+  K('f-crabmart',{kind:'food',meal:'LD',food:['seafood'],day:true,mood:'lively',win:()=>[[540,1200]],ko:{menu:'대게',why:'구룡포 대게 식당입니다.',hours:'09:00–20:30'}}),
+  K('f-daecheon',{kind:'food',meal:'L',food:['seafood','market'],day:true,mood:'any',win:()=>[[510,1110]],ko:{menu:'모리국수',why:'구룡포의 모리국수 식당입니다.',hours:'08:30–19:00'}}),
+  K('f-deungsan',{kind:'food',meal:'L',food:['familiar'],day:true,mood:'calm',win:()=>[[600,1170]],ko:{menu:'산채비빔밥',why:'보경사 입구의 식당입니다.',hours:'10:00–20:00'}}),
+  // 식당 (새로 추가)
+  K('n-ydhoe',{kind:'food',meal:'LD',food:['seafood'],zone:'Y',mood:'calm',drink:true,isNew:true,lat:36.0643,lng:129.3867,kakao:'1591329014',win:()=>[[630,1230]],art:'m_mulhoe',
+    name:{en:'Yeongildae Hoetjip',ko:'영일대횟집'},menu:{en:'Sashimi and mulhoe',ko:'회·물회'},rating:'4.5 (48)',hours:{en:'10:30–21:30',ko:'10:30–21:30'},
+    why:{en:'A raw-fish restaurant on the Yeongildae coastal road. Rated 4.5 on Kakao Map (48).',ko:'영일대 해안도로의 횟집. 카카오맵 4.5점(48건).'}}),
+  K('n-kkotdwaeji',{kind:'food',meal:'D',food:['meat'],zone:'Y',mood:'lively',group:true,drink:true,isNew:true,lat:36.0591,lng:129.3776,kakao:'959388742',win:()=>[[960,1515]],art:'m_galbi',
+    name:{en:'Kkotdwaeji Sikdang',ko:'꽃돼지식당'},menu:{en:'Korean BBQ pork',ko:'돼지고기 구이'},rating:'4.2 (20)',hours:{en:'16:00–02:00, last order 01:15',ko:'16:00–02:00, 라스트오더 01:15'},
+    why:{en:'A busy BBQ place near Yeongildae, good for a group dinner with drinks. Rated 4.2 on Kakao Map (20).',ko:'영일대 근처 고깃집으로, 동료들과 술 한잔 곁들인 저녁에 좋습니다. 카카오맵 4.2점(20건).'}}),
+  K('n-cocomaguro',{kind:'food',meal:'D',food:['seafood'],zone:'Y',mood:'calm',drink:true,isNew:true,lat:36.0573,lng:129.3769,kakao:'1910308371',win:()=>[[1050,1380]],art:'m_sushi',
+    name:{en:'Coco Maguro',ko:'코코마구로'},menu:{en:'Tuna sashimi',ko:'참치회'},rating:'4.6 (10)',hours:{en:'17:30–24:00',ko:'17:30–24:00'},
+    why:{en:'A quiet tuna sashimi bar near Yeongildae. Rated 4.6 on Kakao Map (10).',ko:'영일대 근처의 조용한 참치횟집. 카카오맵 4.6점(10건).'}}),
+  K('n-heojeongwoo',{kind:'food',meal:'D',food:['meat'],mood:'lively',group:true,drink:true,isNew:true,lat:36.0289,lng:129.3709,kakao:'1660541819',win:()=>[[960,1290]],art:'m_galbi',
+    name:{en:'Heo Jeong-u Charcoal Grill',ko:'허정우의 숯불이야기'},menu:{en:'Charcoal-grilled meat',ko:'숯불고기'},rating:'4.6 (34)',hours:{en:'16:00–23:00, last order 21:30',ko:'16:00–23:00, 라스트오더 21:30'},
+    why:{en:'A charcoal grill in Haedo-dong, a short walk from Stay Hotel. Rated 4.6 on Kakao Map (34).',ko:'스테이호텔에서 가까운 해도동 숯불구이집. 카카오맵 4.6점(34건).'}}),
+  K('n-musoe',{kind:'food',meal:'D',food:['meat'],mood:'lively',group:true,drink:true,isNew:true,lat:36.0274,lng:129.3720,kakao:'1876384712',win:()=>[[960,1380]],art:'m_galbi',
+    name:{en:'Jinjja Musoe Samgyeop',ko:'진짜무쇠삼겹 포항해도점'},menu:{en:'Pork belly on an iron plate',ko:'무쇠판 삼겹살'},rating:'4.4 (8)',hours:{en:'16:00–24:00',ko:'16:00–24:00'},
+    why:{en:'A pork belly place near Stay Hotel with 200+ blog reviews.',ko:'스테이호텔 근처 삼겹살집으로, 블로그 리뷰가 200건이 넘습니다.'}}),
+  K('n-jangryong',{kind:'food',meal:'LD',food:['familiar'],mood:'calm',isNew:true,lat:36.0134,lng:129.3721,kakao:'11959562',win:()=>[[660,1260]],art:'m_hansik',
+    name:{en:'Jangryong Eel House',ko:'장룡민물장어나라'},menu:{en:'Grilled freshwater eel',ko:'민물장어구이'},rating:'4.8 (80)',hours:{en:'11:00–22:00',ko:'11:00–22:00'},
+    why:{en:'A grilled eel restaurant south of Haedo-dong. Rated 4.8 on Kakao Map (80).',ko:'해도동 남쪽의 장어구이집. 카카오맵 4.8점(80건).'}}),
+  K('n-haedong',{kind:'food',meal:'LD',food:['familiar'],mood:'any',isNew:true,lat:36.0214,lng:129.3699,kakao:'16238622',win:()=>[[630,920],[990,1110]],art:'m_jjamppong',
+    name:{en:'Haedong Banjeom',ko:'해동반점'},menu:{en:'Chinese-Korean dishes',ko:'중화요리'},rating:'4.3 (28)',hours:{en:'10:30–19:00 (break 15:20–16:30), last order 18:30',ko:'10:30–19:00 (브레이크 15:20–16:30), 라스트오더 18:30'},
+    why:{en:'A Chinese-Korean restaurant near Stay Hotel. Rated 4.3 on Kakao Map (28).',ko:'스테이호텔 근처 중식당. 카카오맵 4.3점(28건).'}}),
+  // 술집 (새로 추가)
+  K('n-hewa',{kind:'bar',mood:'calm',zone:'Y',isNew:true,lat:36.0547,lng:129.3763,kakao:'1518653520',win:()=>[[1080,1500]],art:'ic_drink',
+    name:{en:'Hewa Dining & Izakaya',ko:'헤와다이닝&이자카야'},menu:{en:'Japanese small plates and sake',ko:'일본식 안주와 사케'},rating:'4.8 (64)',hours:{en:'18:00–02:00',ko:'18:00–02:00'},
+    why:{en:'A calm izakaya by Yeongildae Beach, good for quiet talk. Rated 4.8 on Kakao Map (64).',ko:'영일대 해변의 조용한 이자카야로, 차분히 이야기하기 좋습니다. 카카오맵 4.8점(64건).'}}),
+  K('n-minam',{kind:'bar',mood:'lively',group:true,zone:'Y',isNew:true,lat:36.0587,lng:129.3776,kakao:'1457620262',win:()=>[[1020,1440]],art:'ic_stall',
+    name:{en:'Yeongildae Minam Pocha',ko:'영일대미남포차'},menu:{en:'Korean pub food and soju',ko:'포차 안주와 소주'},rating:'3.9 (37)',hours:{en:'10:00–01:00',ko:'10:00–01:00'},
+    why:{en:'A lively indoor pojangmacha by the beach with 750 blog reviews, a classic Korean night out with a group.',ko:'블로그 리뷰 750건의 해변 앞 실내포차로, 동료들과 왁자지껄한 한국식 2차에 딱입니다.'}}),
+  K('n-italybrew',{kind:'bar',mood:'lively',group:true,zone:'Y',isNew:true,lat:36.0616,lng:129.3786,kakao:'441282178',win:()=>[[1020,1440]],art:'ic_drink',
+    name:{en:'Italy Brewery (Duho)',ko:'이태리양조장 포항두호점'},menu:{en:'Craft beer and pizza',ko:'수제맥주와 피자'},rating:'4.5 (8)',hours:{en:'17:00–01:00',ko:'17:00–01:00'},
+    why:{en:'A craft beer pub on the ground floor of Lahan Hotel. Easy for groups and foreign guests.',ko:'라한호텔 1층의 수제맥주집으로, 단체나 외국인 손님도 편하게 갈 수 있습니다.'}}),
+  K('n-yongyong',{kind:'bar',mood:'lively',group:true,zone:'Y',isNew:true,lat:36.0559,lng:129.3765,kakao:'86411379',win:()=>[[1020,1500]],art:'ic_drink',
+    name:{en:'Yongyong Seonsaeng',ko:'용용선생 포항영일대점'},menu:{en:'Chinese-style dishes and drinks',ko:'중식 요리주점'},rating:'4.0 (11)',hours:{en:'17:00–02:00, last order 01:00',ko:'17:00–02:00, 라스트오더 01:00'},
+    why:{en:'A busy pub with Chinese-style dishes, popular for after-work groups.',ko:'중식 안주가 나오는 요리주점으로, 퇴근 후 단체 모임이 많습니다.'}}),
+  K('n-mybin',{kind:'bar',mood:'calm',zone:'Y',isNew:true,lat:36.0609,lng:129.3787,kakao:'626479893',win:()=>[[1080,1620]],art:'ic_drink',
+    name:{en:'Mybin Cocktail Bar',ko:'마이빈'},menu:{en:'Cocktails',ko:'칵테일'},rating:'4.2 (18)',hours:{en:'18:00–03:00',ko:'18:00–03:00'},
+    why:{en:'A 6th-floor cocktail bar near Yeongildae for a quiet last drink. Rated 4.2 on Kakao Map (18).',ko:'영일대 근처 6층의 칵테일바로, 조용히 마지막 한잔하기 좋습니다. 카카오맵 4.2점(18건).'}}),
+  K('n-samjak',{kind:'bar',mood:'lively',group:true,isNew:true,lat:36.0254,lng:129.3666,kakao:'27172422',win:()=>[[990,1410]],art:'ic_stall',
+    name:{en:'Samjak Geori Pocha',ko:'삽작거리 실내포차'},menu:{en:'Korean pub food and soju',ko:'포차 안주와 소주'},rating:'4.8 (4)',hours:{en:'16:30–24:00',ko:'16:30–24:00'},
+    why:{en:'A small neighborhood pocha next to Stay Hotel. Few reviews yet, but the closest option.',ko:'스테이호텔 바로 옆 동네 포차. 리뷰는 적지만 가장 가까운 곳입니다.'}}),
+  // 카페 (기존 + 새로 추가)
+  K('f-obremen',{kind:'cafe',ocean:true,zone:'Y',mood:'any',win:()=>[[600,1320]],ko:{menu:'디저트·커피',why:'환호공원 근처 해안도로의 디저트 카페. 카카오맵 4.0점(172건).',hours:'10:00–22:30'}}),
+  K('f-ohuae',{kind:'cafe',ocean:true,zone:'Y',mood:'calm',win:()=>[[660,1290]],closed:d=>d.dow===1,ko:{menu:'커피',why:'설머리 물회 거리 해안도로의 카페. 카카오맵 4.2점(47건).',hours:'11:00–22:00 · 월요일 휴무'}}),
+  K('f-simin',{kind:'cafe',zone:'D',mood:'any',win:()=>[[540,1290]],ko:{menu:'옛날 빵',why:'죽도시장 근처의 오래된 빵집. 카카오맵 3.9점(142건).',hours:'09:00–22:00'}}),
+  K('f-deporch',{kind:'cafe',zone:'R',mood:'calm',win:()=>[[600,1290]],ko:{menu:'커피',why:'철길숲 근처 카페. 카카오맵 4.2점(33건).',hours:'10:00–22:00'}}),
+  K('f-cape-lounge',{kind:'cafe',ocean:true,day:true,mood:'calm',win:()=>[[540,1170]],ko:{menu:'커피',why:'호미곶 바다 앞 카페입니다.',hours:'09:00–20:00'}}),
+  K('f-kkamellia',{kind:'cafe',day:true,mood:'any',win:()=>[[570,1110]],ko:{menu:'동백 디저트',why:'구룡포 일본인 가옥 거리의 카페입니다.',hours:'09:30–19:00'}}),
+  K('n-heyan',{kind:'cafe',ocean:true,zone:'Y',mood:'any',isNew:true,lat:36.0649,lng:129.3863,kakao:'464239111',win:()=>[[600,1410]],art:'m_dessert',
+    name:{en:'Heyan',ko:'헤이안'},menu:{en:'Desserts with a sea view',ko:'바다 전망 디저트'},rating:'3.9 (165)',hours:{en:'10:00–24:00',ko:'10:00–24:00'},
+    why:{en:'A four-floor dessert café on the coastal road, open until midnight.',ko:'해안도로의 4층짜리 디저트 카페로, 자정까지 엽니다.'}}),
+  K('n-frank',{kind:'cafe',ocean:true,zone:'Y',mood:'calm',isNew:true,lat:36.0643,lng:129.3869,kakao:'1589874103',win:()=>[[660,1290]],art:'m_coffee',
+    name:{en:'Frank Coffee Bar',ko:'프랭크커핀바'},menu:{en:'Specialty coffee',ko:'스페셜티 커피'},rating:'4.7 (29)',hours:{en:'11:00–22:00, last order 21:30',ko:'11:00–22:00, 라스트오더 21:30'},
+    why:{en:'A coffee bar on the Yeongildae coastal road. Rated 4.7 on Kakao Map (29).',ko:'영일대 해안도로의 커피바. 카카오맵 4.7점(29건).'}}),
+  K('n-sandy',{kind:'cafe',zone:'Y',mood:'calm',isNew:true,lat:36.0653,lng:129.3839,kakao:'890535594',win:()=>[[660,1290]],art:'m_coffee',
+    name:{en:'Sandy Lake Yeongildae',ko:'샌디레이크영일대'},menu:{en:'Coffee',ko:'커피'},rating:'4.7 (23)',hours:{en:'11:00–22:00',ko:'11:00–22:00'},
+    why:{en:'A quiet coffee shop near Hwanho Park. Rated 4.7 on Kakao Map (23).',ko:'환호공원 근처의 조용한 커피숍. 카카오맵 4.7점(23건).'}}),
+  K('n-twosome',{kind:'cafe',zone:'Y',mood:'any',isNew:true,lat:36.0574,lng:129.3769,kakao:'17929262',win:()=>[[600,1470]],art:'m_dessert',
+    name:{en:'A Twosome Place Yeongildae',ko:'투썸플레이스 포항영일대점'},menu:{en:'Coffee and cake',ko:'커피와 케이크'},rating:'4.4 (19)',hours:{en:'10:00–01:00',ko:'10:00–01:00'},
+    why:{en:'A chain café on the beach road, open until 1 a.m.',ko:'해변 도로의 프랜차이즈 카페로, 새벽 1시까지 엽니다.'}})
+];
+const V=Object.fromEntries(VENUES.map(v=>[v.id,v]));
+for(const v of VENUES){ const b=base[v.id]; if(b){ v.lat=b.lat; v.lng=b.lng; v.b=b; if(!v.v&&Q1[v.id]) v.v=Q1[v.id]; if(b.art&&!v.art) v.art='m_'+b.art; }
+  if(!v.v) v.v=[0,0,0,0]; if(A['p_'+v.id]) v.art='p_'+v.id; }
+V.yeongildae.art='yeongildae_hd';
+// 제휴 매장 (시연용 예시)
+const PARTNER=new Set(['n-kkotdwaeji','n-heojeongwoo','f-yeonggwang','n-hewa','n-italybrew','n-minam','f-obremen','n-frank','f-simin','f-hwanyeo']);
+const PERK={food:{en:'10% off for event guests',ko:'행사 참가자 10% 할인'},bar:{en:'First drink 1+1 for event guests',ko:'행사 참가자 첫 잔 1+1'},cafe:{en:'Free size-up for event guests',ko:'행사 참가자 사이즈 업 무료'}};
+const KONAME={yeongildae:'영일대해수욕장',jukdo:'죽도시장'};
+const vname=id=>{ const v=V[id]; if(v.name) return tx(v.name); return LANG==='ko'?(KONAME[id]||v.b.nameKo||v.b.name):v.b.name; };
+const vmenu=id=>{ const v=V[id]; if(v.menu) return tx(v.menu); return LANG==='ko'&&v.ko&&v.ko.menu?v.ko.menu:(v.b&&v.b.menu)||''; };
+
+// ---------- 이동 ----------
+const ptOf=id=>PTS[id]||V[id];
+const zoneOf=id=>(PTS[id]||V[id]||{}).zone||null;
+const hv=(a,b)=>{const R=6371,r=Math.PI/180,dl=(b.lat-a.lat)*r,dn=(b.lng-a.lng)*r; const x=Math.sin(dl/2)**2+Math.cos(a.lat*r)*Math.cos(b.lat*r)*Math.sin(dn/2)**2; return 2*R*Math.asin(Math.sqrt(x));};
+const BUS={'D-Y':{line:'207',ride:18,fare:1200},'D-R':{line:'207',ride:26,fare:1200},'R-Y':{line:'207',ride:31,fare:1200},'S-Y':{line:'9000',ride:21,fare:1600},'D-S':{line:'305',ride:29,fare:1200}};
+const ZSTOP={Y:'Woobang Beach Town',D:'Jungang Shopping Street',R:'Daejam Intersection',S:'Pohang Station'};
+const STOPKO={'Daejam Intersection':'대잠사거리','Guryongpo Japanese House Street':'구룡포일본인가옥거리','Jukdo Fish Market':'죽도어시장','Jukdo Market':'죽도시장','Jungang Shopping Street':'중앙상가',"Pohang St. Mary's Hospital":'포항성모병원','Pohang Station':'포항역','Pohang Steelyard':'포항스틸야드','Supsil':'숲실','Woobang Beach Town':'우방비치타운','Yeongildae Beach':'영일대해수욕장'};
+const memo={};
+function leg(a,b,mode){ const k=a+'>'+b+'>'+mode; if(memo[k]) return memo[k];
+  const pa=ptOf(a), pb=ptOf(b), d=hv(pa,pb), taxiMin=Math.round(6+1.67*d), taxiFare=Math.round((3550+1375*d)/100)*100; let r;
+  if(d<=1.2) r={kind:'walk',min:Math.max(2,Math.round(d*1300/70)),fare:0,dist:Math.max(50,Math.round(d*130)*10)};
+  else if(mode!=='bus') r={kind:'taxi',min:taxiMin,fare:taxiFare};
+  else { const p=PAIRS[a+'>'+b]; let m;
+    if(p&&(m=p[1].match(/^Bus (.+?) · (\d+) min \((.+?) → (.+?)\) · ₩([\d,]+)$/))) r={kind:'bus',min:p[0],line:m[1].replace(/Bus /g,''),from:m[3],to:m[4],fare:+m[5].replace(/,/g,''),taxiMin,taxiFare};
+    else { const za=zoneOf(a), zb=zoneOf(b), z=za&&zb&&za!==zb?BUS[[za,zb].sort().join('-')]:null;
+      if(z) r={kind:'bus',min:z.ride+12,line:z.line,from:ZSTOP[za],to:ZSTOP[zb],fare:z.fare,taxiMin,taxiFare};
+      else r={kind:'busx',min:Math.round(taxiMin*2+12),fare:1500,taxiMin,taxiFare}; } }
+  return memo[k]=r; }
+const stopName=s=>LANG==='ko'?(STOPKO[s]||s):s;
+function legText(m){ if(m.kind==='walk') return L(`🚶 Walk ${m.min} min · ${m.dist} m`,`🚶 도보 ${m.min}분 · ${m.dist}m`);
+  if(m.kind==='taxi') return L(`🚕 Taxi ${m.min} min · about ${won(m.fare)}`,`🚕 택시 ${m.min}분 · 약 ${won(m.fare)}`);
+  if(m.kind==='bus') return L(`🚌 Bus ${m.line} · ${m.min} min incl. walking (${stopName(m.from)} → ${stopName(m.to)}) · ${won(m.fare)} — or taxi ${m.taxiMin} min, about ${won(m.taxiFare)}`,
+    `🚌 ${m.line}번 버스 · 도보 포함 ${m.min}분 (${stopName(m.from)} → ${stopName(m.to)}) · ${won(m.fare)} — 택시는 ${m.taxiMin}분, 약 ${won(m.taxiFare)}`);
+  return L(`🚌 Bus about ${m.min} min (estimate, check Kakao Map) — or taxi ${m.taxiMin} min, about ${won(m.taxiFare)}`,`🚌 버스 약 ${m.min}분 (추정치, 카카오맵 확인) — 택시는 ${m.taxiMin}분, 약 ${won(m.taxiFare)}`); }
+
+// ---------- 코스 계산 ----------
+// T(취향): {vibe:0~3, mood:'calm'|'lively', company:'solo'|'group', drink:bool, food:'seafood'|'meat'|'market'|'light'}
+function vscore(v,T,mode,arr,d){ let s=0; const eve=mode==='eve';
+  if(v.kind==='sight'){ s=(v.v[T.vibe]||0)*12+(v.v.some(x=>x>0)?2:0); if(v.mood===T.mood) s+=4; if(eve&&v.night&&arr>=SUNSET[d.month]) s+=5; }
+  else if(v.kind==='food'){ s=8; const f=v.food||[];
+    if(f.includes(T.food)) s+=14; if(T.food==='light'&&(f.includes('familiar')||v.mood==='calm')) s+=8;
+    if(T.vibe===1&&(f.includes('seafood')||f.includes('market'))) s+=4;
+    if(T.company==='group'&&v.group) s+=5; if(T.drink&&v.drink&&eve) s+=3; if(v.mood===T.mood) s+=3; }
+  else if(v.kind==='bar'){ s=12; if(v.mood===T.mood) s+=12; if(T.company==='group'&&v.group) s+=6; if(T.company==='solo'&&v.mood==='calm') s+=4; }
+  else { s=6+(T.food==='light'?10:0)+(!T.drink&&eve?8:0)+(v.ocean&&T.vibe===0?4:0)+(v.mood===T.mood?3:0); }
+  if(PARTNER.has(v.id)) s+=2; // 취향 점수가 비슷할 때만 순서가 바뀌는 정도
+  return s; }
+function plan(o){ // o:{mode:'eve'|'day', date, start, end, from, until, travel, T}
+  const d=dayInfo(o.date), T=o.T, eve=o.mode==='eve', tEnd=o.until-(eve?10:20), hours=(o.until-o.from)/60;
+  const ok=v=>!(v.closed&&v.closed(d));
+  const dist=v=>Math.min(hv(ptOf(o.start),v),hv(ptOf(o.end),v));
+  const pre=(list,n)=>list.filter(ok).map(v=>({v,s:vscore(v,T,o.mode,eve?1200:720,d)-dist(v)*(eve?3:0.8)})).sort((a,b)=>b.s-a.s).slice(0,n).map(x=>x.v);
+  let items;
+  if(eve) items=[...pre(VENUES.filter(v=>v.kind==='sight'&&!v.day),6),...pre(VENUES.filter(v=>v.kind==='food'&&!v.day&&/D/.test(v.meal)),6),
+    ...(T.drink?pre(VENUES.filter(v=>v.kind==='bar'),4):pre(VENUES.filter(v=>v.kind==='cafe'&&!v.day),4))];
+  else items=[...pre(VENUES.filter(v=>v.kind==='sight'),7),...pre(VENUES.filter(v=>v.kind==='food'&&/L/.test(v.meal)),4),...pre(VENUES.filter(v=>v.kind==='cafe'),3)];
+  const maxS=eve?(hours<=3?1:hours<=4.5?2:3):(hours<=3.5?2:hours<=6.5?3:4);
+  const wantX=eve?(T.drink?40:15):(T.food==='light'||!T.drink?10:0); // 술/카페 취향인데 빠지면 감점
+  const needMeal=eve?o.from<=1230:(o.from<=780&&o.until>=840);
+  let best=null;
+  const dfs=(prev,t,used,stops,sc,trav,wait,nS,hasF,hasX)=>{
+    if(stops.length){ const back=leg(prev,o.end,o.travel), end=t+back.min;
+      if(end<=tEnd){ const tot=sc+nS*4-(trav+back.min)*0.7-wait*0.3-Math.max(0,tEnd-end-45)*0.1-(needMeal&&!hasF?80:0)-(hasX?0:wantX);
+        if(!best||tot>best.score) best={stops:stops.slice(),back,end,score:tot}; } }
+    for(const v of items){ if(used.has(v.id)) continue; const k=v.kind, x=k==='bar'||k==='cafe';
+      if(k==='sight'&&nS>=maxS) continue; if(k==='food'&&hasF) continue; if(x&&hasX) continue; if(x&&needMeal&&!hasF) continue;
+      const m=leg(prev,v.id,o.travel); let arr=t+m.min, w=0;
+      if(k==='food'&&(eve?arr>1290:(arr<660||arr>840))) continue; // 다음 날 점심은 11:00~14:00 도착
+      let fit=false; for(const [a,b] of v.win(d)){ if(arr<a&&a-arr<=20){ w=a-arr; arr=a; fit=true; break; } if(arr>=a&&arr<=b){ fit=true; break; } } if(!fit) continue;
+      const lv=arr+(k==='sight'?v.stay:k==='food'?60:k==='bar'?75:35);
+      if(lv+leg(v.id,o.end,o.travel).min>tEnd) continue;
+      used.add(v.id); stops.push({id:v.id,arr,lv,leg:m});
+      dfs(v.id,lv,used,stops,sc+vscore(v,T,o.mode,arr,d),trav+m.min,wait+w,nS+(k==='sight'?1:0),hasF||k==='food',hasX||x);
+      stops.pop(); used.delete(v.id); } };
+  dfs(o.start,o.from,new Set(),[],0,0,0,0,false,false);
   return best; }
 
-// ---------- state & URL ----------
-let S={start:EVENT?EVENT.venue:'stayhotel',date:null,from:1080,hours:3,mode:'taxi',interest:null,food:null};
-S.date=(EVENT&&EVENT.date&&EVENT.date>=isoOf(new Date()))?EVENT.date:isoOf(new Date());
-let fromQuiz=false;
-const enc=s=>`#${s.start}.${s.date}.${s.from}.${s.hours}.${s.mode}.${s.interest}.${s.food}`;
-function dec(h){ const m=h.match(/^#([a-z]+)\.(\d{4}-\d{2}-\d{2})\.(\d{3,4})\.([234])\.(taxi|bus)\.(ocean|food|culture|relax)\.(seafood|market|cafe|familiar)$/); if(!m||!startById[m[1]]) return null;
-  return {start:m[1],date:m[2],from:+m[3],hours:+m[4],mode:m[5],interest:m[6],food:m[7]}; }
-const qsWith=()=>{ const p=[]; if(EVENT_ID) p.push('event='+EVENT_ID); p.push('lang='+LANG); return '?'+p.join('&'); };
+// ---------- 상태 ----------
+const VIBES=['coastal','taste','kculture','nature'];
+let S={event:EVENT_ID,T:null,mode:null,date:null,start:null,end:null,from:null,until:null,travel:'taxi'};
+function presets(mode){ const e=EVENTS[S.event];
+  if(mode==='eve'){ const p=e?e.evening:{date:isoOf(new Date()),from:1080,until:1320}; return {date:p.date,start:e?e.venue:'stay',end:e?e.hotel:'stay',from:p.from,until:p.until}; }
+  const p=e?e.nextday:{date:addDays(isoOf(new Date()),1),from:660,until:1020,start:'stay'}; return {date:p.date,start:p.start,end:'station',from:p.from,until:p.until}; }
+const encT=T=>`${T.vibe}${T.mood[0]}${T.company[0]}${T.drink?1:0}${{seafood:'s',meat:'m',market:'k',light:'l'}[T.food]}`;
+const decT=s=>{ const m=(s||'').match(/^([0-3])([cl])([sg])([01])([smkl])$/); if(!m) return null;
+  return {vibe:+m[1],mood:m[2]==='c'?'calm':'lively',company:m[3]==='s'?'solo':'group',drink:m[4]==='1',food:{s:'seafood',m:'meat',k:'market',l:'light'}[m[5]]}; };
+const enc=()=>`#t=${encT(S.T)}&m=${S.mode}&d=${S.date}&s=${S.start}&e=${S.end}&f=${S.from}&u=${S.until}&v=${S.travel}`;
+function dec(h){ const q=Object.fromEntries(h.replace(/^#/,'').split('&').map(x=>x.split('='))); const T=decT(q.t);
+  if(!T||!/^(eve|day)$/.test(q.m)||!/^\d{4}-\d\d-\d\d$/.test(q.d||'')||!PTS[q.s]||!PTS[q.e]||!(+q.f>0)||!(+q.u>+q.f)) return null;
+  return {T,mode:q.m,date:q.d,start:q.s,end:q.e,from:+q.f,until:+q.u,travel:q.v==='bus'?'bus':'taxi'}; }
+const qs=()=>{ const p=[]; if(S.event) p.push('event='+S.event); p.push('lang='+LANG); return '?'+p.join('&'); };
 
-// ---------- sound (기존 사이트와 같은 칩튠) ----------
-const SND=(()=>{let ctx=null,master=null,musicBus=null,on=true,timer=null,step=0,next=0,unlocked=false;
+// ---------- 소리 ----------
+const SND=(()=>{let ctx=null,master=null,bus=null,on=true,timer=null,step=0,next=0;
   try{on=localStorage.getItem('pv-sound')!=='off'}catch(e){}
-  const init=()=>{if(ctx) return; const C=window.AudioContext||window.webkitAudioContext; if(!C) return;
-    ctx=new C(); master=ctx.createGain(); master.gain.value=on?1:0; master.connect(ctx.destination);
-    musicBus=ctx.createGain(); musicBus.gain.value=.22; const soft=ctx.createBiquadFilter(); soft.type='lowpass'; soft.frequency.value=2200; musicBus.connect(soft); soft.connect(master);};
-  const tone=(f,t,d,type='square',v=.035)=>{const o=ctx.createOscillator(),g=ctx.createGain(); o.type=type; o.frequency.setValueAtTime(f,t);
-    g.gain.setValueAtTime(0,t); g.gain.linearRampToValueAtTime(v,t+.008); g.gain.exponentialRampToValueAtTime(.0001,t+d); o.connect(g); g.connect(master); o.start(t); o.stop(t+d+.02);};
+  const init=()=>{if(ctx) return; const C=window.AudioContext||window.webkitAudioContext; if(!C) return; ctx=new C(); master=ctx.createGain(); master.gain.value=on?1:0; master.connect(ctx.destination);
+    bus=ctx.createGain(); bus.gain.value=.2; const lp=ctx.createBiquadFilter(); lp.type='lowpass'; lp.frequency.value=2200; bus.connect(lp); lp.connect(master);};
   const N=n=>440*Math.pow(2,(n-69)/12);
-  const BPM=92, E=60/BPM/2;
-  const CH=[[45,48,52],[41,45,48],[48,52,55],[43,47,50],[45,48,52],[41,45,48],[38,41,45],[40,44,47]];
-  const MEL=[[76,3],[74,1],[72,2],[69,2],[72,4],[74,2],[76,2],[79,3],[77,1],[76,2],[72,2],[74,8],
-             [76,3],[74,1],[72,2],[76,2],[81,4],[79,2],[77,2],[76,3],[74,1],[72,2],[71,2],[69,8]];
-  const LEN=64, LEADAT={}; {let p=0; for(const [n,d] of MEL){LEADAT[p]=[n,d]; p+=d;}}
-  const voice=(f,t,d,{type='square',v=.05,a=.01,r=.08}={})=>{const o=ctx.createOscillator(),g=ctx.createGain(); o.type=type; o.frequency.setValueAtTime(f,t);
-    g.gain.setValueAtTime(0,t); g.gain.linearRampToValueAtTime(v,t+a); g.gain.setValueAtTime(v*.8,t+Math.max(a,d-r)); g.gain.exponentialRampToValueAtTime(.0001,t+d+r);
-    o.connect(g); g.connect(musicBus); o.start(t); o.stop(t+d+r+.02);};
-  const tick=()=>{ while(next<ctx.currentTime+.3){ const i=step%LEN, bar=Math.floor(i/8), pos=i%8, c=CH[bar];
-      const m=LEADAT[i]; if(m) voice(N(m[0]),next,E*m[1]*.92,{type:'triangle',v:.09,a:.02,r:.12});
-      voice(N([c[0]-12,c[0],c[2]-12,c[0]][pos%4]),next,E*.85,{type:'triangle',v:.07,a:.01,r:.05});
-      next+=E; step++;}};
-  const startMusic=()=>{init(); if(!ctx) return; if(ctx.state!=='running'&&ctx.resume) ctx.resume(); if(timer) return; step=0; next=ctx.currentTime+.08; timer=setInterval(tick,60); tick();};
-  const unlock=()=>{ try{ if(navigator.audioSession) navigator.audioSession.type='playback'; }catch(e){}
-    init(); if(!ctx) return; if(ctx.state!=='running'&&ctx.resume) ctx.resume(); unlocked=true; if(on) startMusic();
+  const tone=(f,t,d,type='square',v=.035)=>{const o=ctx.createOscillator(),g=ctx.createGain(); o.type=type; o.frequency.setValueAtTime(f,t); g.gain.setValueAtTime(0,t); g.gain.linearRampToValueAtTime(v,t+.008); g.gain.exponentialRampToValueAtTime(.0001,t+d); o.connect(g); g.connect(master); o.start(t); o.stop(t+d+.02);};
+  const voice=(f,t,d,v)=>{const o=ctx.createOscillator(),g=ctx.createGain(); o.type='triangle'; o.frequency.setValueAtTime(f,t); g.gain.setValueAtTime(0,t); g.gain.linearRampToValueAtTime(v,t+.02); g.gain.exponentialRampToValueAtTime(.0001,t+d+.1); o.connect(g); g.connect(bus); o.start(t); o.stop(t+d+.15);};
+  const E=60/92/2, CH=[[45,48,52],[41,45,48],[48,52,55],[43,47,50]], MEL=[76,0,74,72,69,0,72,0,74,0,76,79,77,76,72,74];
+  const tick=()=>{ while(next<ctx.currentTime+.3){ const i=step%64, c=CH[Math.floor(i/16)%4], m=MEL[i%16]; if(m&&i%2===0) voice(N(m),next,E*1.8,.08); voice(N([c[0]-12,c[0],c[2]-12,c[0]][i%4]),next,E*.85,.06); next+=E; step++; } };
+  const startMusic=()=>{init(); if(!ctx) return; if(ctx.state!=='running'&&ctx.resume) ctx.resume(); if(timer) return; next=ctx.currentTime+.08; timer=setInterval(tick,60); tick();};
+  const unlock=()=>{ try{ if(navigator.audioSession) navigator.audioSession.type='playback'; }catch(e){} init(); if(!ctx) return; if(ctx.state!=='running'&&ctx.resume) ctx.resume(); if(on) startMusic();
     if(ctx.state==='running') ['touchend','click','keydown'].forEach(ev=>document.removeEventListener(ev,unlock,true)); };
   ['touchend','click','keydown'].forEach(ev=>document.addEventListener(ev,unlock,true));
-  const fx={click:()=>{const t=ctx.currentTime; tone(N(84),t,.06,'square',.05);},
-    pick:()=>{const t=ctx.currentTime; tone(N(76),t,.07); tone(N(83),t+.06,.1);},
-    back:()=>{const t=ctx.currentTime; tone(N(79),t,.06); tone(N(72),t+.05,.09);},
-    open:()=>{const t=ctx.currentTime; tone(N(88),t,.05,'triangle',.08); tone(N(91),t+.04,.08,'triangle',.08);},
-    result:()=>{const t=ctx.currentTime; [72,76,79,84].forEach((n,k)=>tone(N(n),t+k*.09,.18)); tone(N(88),t+.38,.45,'square',.05);}};
+  const fx={click:()=>{tone(N(84),ctx.currentTime,.06,'square',.05);},pick:()=>{const t=ctx.currentTime; tone(N(76),t,.07); tone(N(83),t+.06,.1);},
+    back:()=>{const t=ctx.currentTime; tone(N(79),t,.06); tone(N(72),t+.05,.09);},open:()=>{const t=ctx.currentTime; tone(N(88),t,.05,'triangle',.08); tone(N(91),t+.04,.08,'triangle',.08);},
+    result:()=>{const t=ctx.currentTime; [72,76,79,84].forEach((n,k)=>tone(N(n),t+k*.09,.18)); tone(N(88),t+.38,.45,'square',.05);},
+    stamp:()=>{const t=ctx.currentTime; tone(N(60),t,.08,'square',.08); tone(N(84),t+.07,.12,'triangle',.08); tone(N(91),t+.16,.2,'triangle',.06);}};
   const play=k=>{init(); if(!ctx||!on) return; if(ctx.state!=='running'&&ctx.resume) ctx.resume(); fx[k]&&fx[k]();};
-  const set=v=>{on=v; try{localStorage.setItem('pv-sound',v?'on':'off')}catch(e){} if(master) master.gain.setTargetAtTime(v?1:0,ctx.currentTime,.03); if(v) startMusic(); paint();};
   const btn=document.createElement('button'); btn.className='snd'; btn.type='button';
   const paint=()=>{btn.innerHTML=on?'♪ ON':'♪ OFF'; btn.setAttribute('aria-pressed',String(on)); btn.setAttribute('aria-label',on?'Turn sound off':'Turn sound on');};
-  btn.onclick=()=>{set(!on); if(on) play('click');}; paint(); document.body.appendChild(btn);
-  document.addEventListener('visibilitychange',()=>{if(!ctx) return; document.hidden?ctx.suspend():(on&&ctx.resume());});
+  btn.onclick=()=>{on=!on; try{localStorage.setItem('pv-sound',on?'on':'off')}catch(e){} if(master) master.gain.setTargetAtTime(on?1:0,ctx.currentTime,.03); if(on){startMusic();play('click');} paint();};
+  paint(); document.body.appendChild(btn); document.addEventListener('visibilitychange',()=>{if(!ctx) return; document.hidden?ctx.suspend():(on&&ctx.resume());});
   return {play,startMusic};})();
-
-// ---------- language button ----------
 const langBtn=document.createElement('button'); langBtn.className='snd lang'; langBtn.type='button';
-const paintLang=()=>{langBtn.textContent=LANG==='ko'?'EN':'한국어'; langBtn.setAttribute('aria-label',LANG==='ko'?'Switch to English':'한국어로 보기');};
+const paintLang=()=>{langBtn.textContent=LANG==='ko'?'EN':'한국어';};
+let rerender=()=>renderStart();
 langBtn.onclick=()=>{ LANG=LANG==='ko'?'en':'ko'; try{localStorage.setItem('pvm-lang',LANG)}catch(e){} document.documentElement.lang=LANG; paintLang(); SND.play('click'); rerender(); };
 paintLang(); document.body.appendChild(langBtn);
-let rerender=()=>renderStart();
-
-// ---------- fit text ----------
 function fitAll(){ for(const el of app.querySelectorAll('.fit')){ el.style.fontSize=''; let fs=parseFloat(getComputedStyle(el).fontSize), box=el.parentElement;
   const limit=()=>el.classList.contains('st-go')?box.clientWidth*0.92:box.clientWidth-4; const nw=getComputedStyle(el).whiteSpace==='nowrap';
   while(fs>8&&(el.scrollWidth>el.clientWidth+1||(nw&&el.getBoundingClientRect().width>limit()))){fs-=0.5;el.style.fontSize=fs+'px';} } }
 addEventListener('resize',()=>{if(app.querySelector('.fit')) fitAll();});
 if(document.fonts&&document.fonts.ready) document.fonts.ready.then(()=>{if(app.querySelector('.fit')) fitAll();});
+const steps=n=>`<ol class="steps" aria-label="Steps">${['DISCOVER','EXPLORE','STAMPS','BENEFITS'].map((w,i)=>`<li class="${i+1===n?'on':i+1<n?'done':''}"${i+1===n?' aria-current="step"':''}><b>0${i+1}</b>${w}</li>`).join('')}</ol>`;
+const evBadge=()=>{ const e=EVENTS[S.event]; return e?`<p class="evt">🎫 <b>${esc(tx(e.name))}</b>${e.real?'':` <i class="fic">${L('fictional example','가상 예시')}</i>`}<small>${esc(tx(e.sched))}</small></p>`:''; };
 
-// ---------- 1. start ----------
-function renderStart(){ rerender=renderStart;
-  const ev=EVENT?`<p class="evt">🎫 ${esc(tx(EVENT.name))}<small>${L('Guest guide','참가자 안내')}</small></p>`:'';
-  app.innerHTML=`<section class="screen start" aria-label="Pohang after the event">
+// ---------- STEP 00: 시작·행사 ----------
+function renderStart(){ rerender=renderStart; const e=EVENTS[S.event];
+  app.innerHTML=`<section class="screen start" aria-label="Pohang Vibe for event guests">
     <div class="scene" style="background-image:${url('bg_start')}">
       <span class="traveler" style="background-image:${url('c_back_view')}" aria-hidden="true"></span>
-      <div class="art"><div class="sign-a" aria-hidden="true"><span class="fit">✦ AFTER THE EVENT ✦</span></div>
-      <h1 class="sign-b"><strong class="fit">POHANG</strong><span class="fit">YOUR EVENING, PLANNED</span></h1></div>
+      <div class="art"><div class="sign-a" aria-hidden="true"><span class="fit">✦ FOR EVENT GUESTS ✦</span></div>
+      <h1 class="sign-b"><strong class="fit">POHANG</strong><span class="fit">WHAT'S YOUR POHANG VIBE?</span></h1></div>
     </div>
     <div class="st-panel">
-      ${ev}
-      <p class="st-kicker" aria-hidden="true">POHANG AFTER THE EVENT</p>
-      <p class="st-text">${L('Free after your event?<br>Get a Pohang evening that fits your time and gets you back on time.','행사 끝나고 시간이 있나요?<br>남은 시간에 딱 맞는 포항 저녁 코스를 알려 드려요.')}</p>
-      <button class="st-go fit" id="go">&gt; ${L('PLAN MY EVENING','저녁 코스 만들기')}</button>
-      <div class="st-sub"><button id="ab" aria-expanded="false">${L('ABOUT','소개')}</button><button id="lg">${L('한국어','ENGLISH')}</button></div>
+      ${evBadge()}
+      <p class="st-text">${e?L('Your event schedule is already filled in.<br>Find your vibe and get a Pohang course that fits it.','행사 일정은 이미 입력되어 있어요.<br>취향을 찾고, 일정에 맞는 포항 코스를 받아 보세요.')
+        :L('Here for an event in Pohang?<br>Find your vibe and get a course that fits your schedule.','포항에 행사로 오셨나요?<br>취향을 찾고, 일정에 맞는 코스를 받아 보세요.')}</p>
+      <button class="st-go fit" id="go">&gt; ${e?L('START','시작하기'):L('CHOOSE MY EVENT','내 행사 고르기')}</button>
+      <div class="st-sub"><button id="ab" aria-expanded="false">${L('HOW IT WORKS','이용 방법')}</button>${e?`<button id="ch">${L('OTHER EVENT','다른 행사')}</button>`:''}</div>
     </div>
     <div class="about" id="about" hidden>
-      <p>${L('Tell us where you start, when you are free and what you like. You get an evening course with walking, bus or taxi times, costs and Korean phrases, and you are back where you started on time.',
-        '출발 위치, 비는 시간, 취향만 고르면 이동 방법·시간·비용과 한국어 표현까지 담긴 저녁 코스를 만들어 드려요. 끝나면 출발한 곳으로 제시간에 돌아옵니다.')}</p>
-      <p>${L('Places and restaurants come from <a href="'+MAIN_SITE+'" target="_blank" rel="noopener">What\'s Your Pohang Vibe?</a> (checked Nov 2026). Travel times are estimates based on Kakao route data. Partner perks on this page are examples for the demo.',
-        '장소와 식당 정보는 <a href="'+MAIN_SITE+'" target="_blank" rel="noopener">What\'s Your Pohang Vibe?</a>에서 2026년 11월에 확인한 자료입니다. 이동 시간은 카카오 경로 데이터를 바탕으로 한 추정치이며, 제휴 혜택은 시연용 예시입니다.')}</p>
+      <ol class="how"><li><b>00 QR</b>${L('Scan the event QR and the venue, dates and hotel fill in automatically.','행사 QR을 찍으면 장소·일정·숙소가 자동으로 입력돼요.')}</li>
+        <li><b>01 Discover Your Vibe</b>${L('Five quick questions find your travel type.','다섯 가지 질문으로 나의 여행 유형을 찾아요.')}</li>
+        <li><b>02 Explore Your Way</b>${L('A course for tonight after the event, or for the day after. You can adjust every time and place.','행사 끝난 오늘 저녁, 또는 다음 날 코스를 받아요. 시간과 장소는 직접 조정할 수 있어요.')}</li>
+        <li><b>03 Collect Your Stamps</b>${L('Scan the QR at each place to collect stamps.','방문한 곳의 QR을 찍어 스탬프를 모아요.')}</li>
+        <li><b>04 Unlock Local Benefits</b>${L('Event-guest discounts and stamp rewards.','참가자 전용 할인과 스탬프 리워드를 받아요.')}</li></ol>
+      <p class="fine">${L(`Places come from <a href="${MAIN_SITE}" target="_blank" rel="noopener">What's Your Pohang Vibe?</a> and Kakao Map (checked Nov–Dec 2026). Travel times are estimates. Partner places, perks, rewards and the conference are examples for this demo.`,`장소 정보는 <a href="${MAIN_SITE}" target="_blank" rel="noopener">What's Your Pohang Vibe?</a>와 카카오맵(2026년 11–12월 확인)을 바탕으로 했어요. 이동 시간은 추정치이며, 제휴 매장·혜택·리워드·학술대회는 시연용 예시입니다.`)}</p>
       <button class="ghost" id="abx">${L('CLOSE','닫기')}</button></div>
   </section>`;
-  $('go').onclick=()=>{SND.play('click');SND.startMusic();track('plan_start',{event:EVENT_ID||'none'});renderSetup();};
-  $('lg').onclick=()=>langBtn.click();
+  $('go').onclick=()=>{SND.play('click');SND.startMusic();track('start',{event:S.event||'none'}); e?renderQ(0):renderEvents();};
+  if($('ch')) $('ch').onclick=()=>{SND.play('click');renderEvents();};
   const tog=()=>{SND.play('click');$('about').hidden=!$('about').hidden;$('ab').setAttribute('aria-expanded',String(!$('about').hidden))};
   $('ab').onclick=tog; $('abx').onclick=tog; fitAll(); }
-
-// ---------- 2. setup: where & when ----------
-function renderSetup(){ rerender=renderSetup;
-  const days=dayChoices(); if(!days.includes(S.date)) S.date=days[0];
-  const chip=(name,val,label,on)=>`<button type="button" class="${on?'on':''}" data-k="${name}" data-v="${val}" aria-pressed="${on}">${label}</button>`;
-  app.innerHTML=`<section class="screen grow" style="background-image:${url('bg_start')}" aria-label="${L('Where and when','출발 위치와 시간')}">
-    <div class="q-frame"><div class="q-wrap">
-      <div class="prog"><button id="bk">◀ ${L('BACK','뒤로')}</button><span class="pips"><i class="on"></i><i></i><i></i></span><span>1/3</span></div>
-      <div class="dialog"><span class="avatar" style="background-image:${url('c_guide_smiling')}" aria-hidden="true"></span><p>${L('Where do you start,\nand when are you free?','어디에서 출발하고,\n언제 시간이 비나요?')}</p></div>
-      <div class="setup">
-        <fieldset><legend>${L('START & COME BACK TO','출발하고 돌아올 곳')}</legend>
-          <div class="starts">${STARTS.map(s=>`<button type="button" class="choice sm${S.start===s.id?' picked':''}" data-start="${s.id}" aria-pressed="${S.start===s.id}">
-            <span class="ic e" aria-hidden="true">${s.emoji}</span><span><b>${esc(tx(s.name))}</b><small>${esc(tx(s.sub))}${EVENT&&EVENT.venue===s.id?' · '+L('event venue','행사장'):''}</small></span></button>`).join('')}</div></fieldset>
-        <fieldset><legend>${L('DAY','날짜')}</legend><div class="chips">${days.map((d,i)=>chip('date',d,esc(dayLabel(d,i)),S.date===d)).join('')}</div></fieldset>
-        <fieldset><legend>${L('FREE FROM','언제부터')}</legend><div class="chips">${[1020,1080,1140,1200].map(t=>chip('from',t,hm(t),S.from===t)).join('')}</div></fieldset>
-        <fieldset><legend>${L('FOR HOW LONG','얼마나')}</legend><div class="chips">${[2,3,4].map(h=>chip('hours',h,L(h+' hours',h+'시간'),S.hours===h)).join('')}</div></fieldset>
-        <fieldset><legend>${L('GETTING AROUND','이동 방법')}</legend><div class="chips">${chip('mode','taxi',L('🚕 Walk + taxi','🚕 도보 + 택시'),S.mode==='taxi')}${chip('mode','bus',L('🚌 Walk + bus','🚌 도보 + 버스'),S.mode==='bus')}</div></fieldset>
-        <p class="fine" id="until">${L('Back by','돌아오는 시각')} <b>${hm(S.from+S.hours*60)}</b></p>
-        <button class="big next" id="nx">${L('NEXT','다음')} ▶</button>
-      </div>
-    </div></div></section>`;
+function renderEvents(){ rerender=renderEvents;
+  app.innerHTML=`<section class="screen grow" style="background-image:${url('bg_start')}"><div class="q-frame"><div class="q-wrap">
+    <div class="prog"><button id="bk">◀ ${L('BACK','뒤로')}</button><span>STEP 00</span></div>
+    <div class="dialog"><span class="avatar" style="background-image:${url('c_guide_smiling')}" aria-hidden="true"></span><p>${esc(L('Which event are you here for?\nWe will fill in the schedule for you.','어떤 행사에 오셨나요?\n일정은 자동으로 채워 드릴게요.'))}</p></div>
+    <div class="choices">${Object.entries(EVENTS).map(([id,e])=>`<button class="choice" data-e="${id}"><span class="ic e" aria-hidden="true">${e.real?'🎫':'🧪'}</span>
+      <span><b>${esc(tx(e.name))}${e.real?'':` <i class="fic">${L('fictional','가상')}</i>`}</b><small>${esc(tx(e.sched))}</small></span>${CURSOR}</button>`).join('')}
+      <button class="choice" data-e=""><span class="ic e" aria-hidden="true">✏️</span><span><b>${L('Another event','다른 행사')}</b><small>${L('I will set the time and place myself.','시간과 장소를 직접 정할게요.')}</small></span>${CURSOR}</button></div>
+  </div></div></section>`;
   $('bk').onclick=()=>{SND.play('back');renderStart();};
-  app.querySelectorAll('[data-start]').forEach(b=>b.onclick=()=>{S.start=b.dataset.start;SND.play('pick');
-    app.querySelectorAll('[data-start]').forEach(x=>{x.classList.toggle('picked',x===b);x.setAttribute('aria-pressed',String(x===b));});});
-  app.querySelectorAll('.chips button').forEach(b=>b.onclick=()=>{const k=b.dataset.k,v=b.dataset.v; S[k]=(k==='from'||k==='hours')?+v:v; SND.play('pick');
-    b.parentElement.querySelectorAll('button').forEach(x=>{x.classList.toggle('on',x===b);x.setAttribute('aria-pressed',String(x===b));});
-    $('until').innerHTML=`${L('Back by','돌아오는 시각')} <b>${hm(S.from+S.hours*60)}</b>`;});
-  $('nx').onclick=()=>{SND.play('click');track('plan_setup',{start:S.start,from:hm(S.from),hours:S.hours,mode:S.mode});renderQ(0);};
-}
+  app.querySelectorAll('[data-e]').forEach(b=>b.onclick=()=>{ S.event=b.dataset.e||null; SND.play('pick'); track('event_pick',{event:S.event||'none'}); renderQ(0); }); }
 
-// ---------- 3. taste questions ----------
+// ---------- STEP 01: Discover Your Vibe ----------
 const QS=[
-  {key:'interest',text:{en:'What sounds best\nfor tonight?',ko:'오늘 저녁엔\n뭐가 끌리나요?'},scene:'bg_ocean',options:[
-    {id:'ocean',emoji:'🌊',t:{en:'Sea and night views',ko:'바다와 야경'},s:{en:'Beach walks and city lights on the water.',ko:'해변 산책과 바다 위 도시 불빛'}},
-    {id:'food',emoji:'🍲',t:{en:'Local food',ko:'현지 음식'},s:{en:'Markets and the dishes Pohang is known for.',ko:'시장과 포항 대표 음식'}},
-    {id:'culture',emoji:'🏯',t:{en:'Local stories',ko:'포항 이야기'},s:{en:'Steel city history, art and old streets.',ko:'철강 도시의 역사, 미술관, 옛길'}},
-    {id:'relax',emoji:'🍃',t:{en:'An easy, quiet evening',ko:'여유로운 저녁'},s:{en:'A slow walk and a café after a long day.',ko:'긴 하루 끝, 가벼운 산책과 카페'}}]},
-  {key:'food',text:{en:'And for dinner?',ko:'저녁은 뭘 먹을까요?'},scene:'bg_market',options:[
-    {id:'seafood',emoji:'🐟',t:{en:'Fresh seafood',ko:'싱싱한 해산물'},s:{en:'Mulhoe, snow crab, sashimi.',ko:'물회, 대게, 회'}},
-    {id:'market',emoji:'🍢',t:{en:'Market food',ko:'시장 음식'},s:{en:'Eat where the locals eat.',ko:'현지인이 가는 시장 식당'}},
-    {id:'familiar',emoji:'🍚',t:{en:'Something familiar',ko:'무난한 메뉴'},s:{en:'Noodles, ribs, sushi.',ko:'짬뽕, 갈비, 초밥'}},
-    {id:'cafe',emoji:'☕',t:{en:'Light meal + café',ko:'가볍게 + 카페'},s:{en:'Dinner, then dessert or coffee.',ko:'식사 후 디저트나 커피'}}]}
+  {key:'vibe',scene:'bg_ocean',text:{en:'What are you most excited\nto explore in Pohang?',ko:'포항에서 가장 해 보고 싶은 건\n무엇인가요?'},opts:[
+    {v:0,e:'🌊',t:{en:'The sea and the views',ko:'바다와 풍경'},s:{en:'Beaches, coastal roads, night lights.',ko:'해변, 해안 도로, 야경'}},
+    {v:1,e:'🍲',t:{en:'Local food',ko:'현지 음식'},s:{en:'Markets and the dishes Pohang is known for.',ko:'시장과 포항 대표 음식'}},
+    {v:2,e:'🏯',t:{en:'Local stories',ko:'포항 이야기'},s:{en:'Steel city history, art and old streets.',ko:'철강 도시의 역사, 미술, 옛 거리'}},
+    {v:3,e:'🌿',t:{en:'Nature and quiet',ko:'자연과 여유'},s:{en:'Forest walks and calm places.',ko:'숲길과 조용한 곳'}}]},
+  {key:'mood',scene:'bg_coast',text:{en:'After a long event day,\nwhat kind of mood?',ko:'행사가 끝난 뒤엔\n어떤 분위기가 좋아요?'},opts:[
+    {v:'calm',e:'🍃',t:{en:'Calm and quiet',ko:'조용하고 차분하게'},s:{en:'Somewhere to slow down and talk.',ko:'천천히 쉬면서 이야기 나누기'}},
+    {v:'lively',e:'🎉',t:{en:'Lively and fun',ko:'활기차고 신나게'},s:{en:'Busy places with local energy.',ko:'북적이는 현지 분위기'}}]},
+  {key:'company',scene:'bg_start',text:{en:'Who are you going with?',ko:'누구와 함께 가나요?'},opts:[
+    {v:'solo',e:'🧍',t:{en:'On my own',ko:'혼자'},s:{en:'Easy places for one.',ko:'혼자 가기 편한 곳'}},
+    {v:'group',e:'👥',t:{en:'With colleagues',ko:'동료들과'},s:{en:'Places that work for a group.',ko:'여럿이 가기 좋은 곳'}}]},
+  {key:'drink',scene:'bg_coast',text:{en:'A drink in the evening?',ko:'저녁에 술 한잔할까요?'},opts:[
+    {v:true,e:'🍻',t:{en:'Yes, a drink sounds good',ko:'좋아요, 한잔해요'},s:{en:'Pubs, pojangmacha, izakaya, cocktails.',ko:'호프, 포차, 이자카야, 칵테일바'}},
+    {v:false,e:'☕',t:{en:'No drinks for me',ko:'술은 괜찮아요'},s:{en:'Cafés and desserts instead.',ko:'대신 카페와 디저트'}}]},
+  {key:'food',scene:'bg_market',text:{en:'What would you like to eat?',ko:'무엇을 먹고 싶나요?'},opts:[
+    {v:'seafood',e:'🐟',t:{en:'Fresh seafood',ko:'싱싱한 해산물'},s:{en:'Mulhoe, snow crab, sashimi.',ko:'물회, 대게, 회'}},
+    {v:'meat',e:'🥩',t:{en:'Korean BBQ',ko:'고기 구이'},s:{en:'Grilled pork, ribs and more.',ko:'삼겹살, 갈비 등'}},
+    {v:'market',e:'🍢',t:{en:'Market food',ko:'시장 음식'},s:{en:'Eat where the locals eat.',ko:'현지인이 가는 시장 식당'}},
+    {v:'light',e:'🥗',t:{en:'Something simple',ko:'가볍게'},s:{en:'A simple meal, then a café.',ko:'간단한 식사 후 카페'}}]}
 ];
-function renderQ(i){ rerender=()=>renderQ(i); const q=QS[i];
-  app.innerHTML=`<section class="screen grow" style="background-image:${url(q.scene)}" aria-label="${i+2}/3">
+let ans={};
+function renderQ(i){ rerender=()=>renderQ(i); const q=QS[i], n=QS.length;
+  app.innerHTML=`<section class="screen grow" style="background-image:${url(q.scene)}" aria-label="${i+1}/${n}">
     <div class="q-frame"><div class="q-wrap">
-      <div class="prog"><button id="bk">◀ ${L('BACK','뒤로')}</button><span class="pips"><i class="on"></i><i class="on"></i><i class="${i?'on':''}"></i></span><span>${i+2}/3</span></div>
-      <div class="dialog"><span class="avatar" id="av" style="background-image:${url('c_guide_curious')}" aria-hidden="true"></span><p>${esc(tx(q.text))}</p></div>
-      <div class="choices">${q.options.map(o=>`<button class="choice" data-o="${o.id}">
-        <span class="ic e" aria-hidden="true">${o.emoji}</span><span><b>${esc(tx(o.t))}</b><small>${esc(tx(o.s))}</small></span>${CURSOR}</button>`).join('')}</div>
+      <div class="prog"><button id="bk">◀ ${L('BACK','뒤로')}</button><span class="pips">${QS.map((_,k)=>`<i class="${k<=i?'on':''}"></i>`).join('')}</span><span>01 · ${i+1}/${n}</span></div>
+      <div class="dialog"><span class="avatar" id="av" style="background-image:${url(i?'c_guide_curious':'c_guide_smiling')}" aria-hidden="true"></span><p>${esc(tx(q.text))}</p></div>
+      <div class="choices">${q.opts.map((o,k)=>`<button class="choice" data-k="${k}"><span class="ic e" aria-hidden="true">${o.e}</span><span><b>${esc(tx(o.t))}</b><small>${esc(tx(o.s))}</small></span>${CURSOR}</button>`).join('')}</div>
     </div></div></section>`;
-  $('bk').onclick=()=>{SND.play('back');i?renderQ(i-1):renderSetup();};
+  $('bk').onclick=()=>{SND.play('back'); i?renderQ(i-1):(EVENT_ID?renderStart():renderEvents());};
   let busy=false;
-  app.querySelectorAll('.choice').forEach(b=>b.onclick=()=>{ if(busy) return; busy=true; S[q.key]=b.dataset.o; SND.play('pick'); b.classList.add('picked'); $('av').style.backgroundImage=url('c_guide_excited');
-    setTimeout(()=>{ if(i+1<QS.length) renderQ(i+1); else { fromQuiz=true; try{history.replaceState(null,'',qsWith()+enc(S))}catch(e){} SND.play('result'); renderResult(); } }, matchMedia('(prefers-reduced-motion: reduce)').matches?0:300); });
+  app.querySelectorAll('.choice').forEach(b=>b.onclick=()=>{ if(busy) return; busy=true; ans[q.key]=q.opts[+b.dataset.k].v; SND.play('pick'); b.classList.add('picked'); $('av').style.backgroundImage=url('c_guide_excited');
+    track('quiz_answer',{q:q.key,a:String(ans[q.key])});
+    setTimeout(()=>{ if(i+1<n) renderQ(i+1); else { S.T={...ans}; SND.play('result'); renderVibe(); } }, matchMedia('(prefers-reduced-motion: reduce)').matches?0:300); });
   app.querySelector('.choice').focus({preventScroll:true}); }
-
-// ---------- 4. result ----------
-const STYLE={ocean:{en:'SEA & NIGHT LIGHTS',ko:'바다와 야경',art:'c_coastal_dreamer'},food:{en:'LOCAL TASTE NIGHT',ko:'포항 맛 탐방',art:'c_local_taste_hunter'},
-  culture:{en:'STEEL CITY STORIES',ko:'철강 도시 이야기',art:'c_k_culture_explorer'},relax:{en:'SLOW EVENING',ko:'느긋한 저녁',art:'c_sunrise_chaser'}};
-const THUMB={yeongildae:'yeongildae_hd'}; for(const id of Object.keys(EVE)) if(A['p_'+id]) THUMB[id]='p_'+id;
-for(const [id,f] of Object.entries(FOOD)) if(f.art) THUMB[id]='m_'+f.art;
-const pname=id=>LANG==='ko'?((EVE[id]&&EVE[id].ko.name)||placeById[id].nameKo||placeById[id].name):placeById[id].name;
-const pmenu=id=>LANG==='ko'&&FD[id]?FD[id].ko.menu:placeById[id].menu;
-// 원래 사이트의 하루 코스 키(취향 4문항 + 이동수단)로 연결
-function fullDayLink(){ const q1={ocean:0,food:1,culture:2,relax:0}[S.interest], q2=S.interest==='relax'?3:0, q3={ocean:0,food:2,culture:1,relax:3}[S.interest], q4={seafood:0,market:1,cafe:2,familiar:3}[S.food];
-  return `${MAIN_SITE}#${q1}${q2}${q3}${q4}-${S.mode==='bus'?'public':'taxi'}`; }
-
-function renderResult(){ rerender=renderResult;
-  let r=plan(S), switched=false; if(!r&&S.mode==='bus'){ r=plan({...S,mode:'taxi'}); switched=!!r; }
-  const st=startById[S.start], sty=STYLE[S.interest], d=dayInfo(S.date), fri=d.dow===5||d.dow===6;
-  { const ev={start:S.start,hours:S.hours,from:hm(S.from),mode:S.mode,interest:S.interest,food:S.food,event:EVENT_ID||'none',result_source:fromQuiz?'quiz':'link'}; track('plan_view',ev); fromQuiz=false; }
-  const head=`<p class="note-h">▸ ${L('YOUR POHANG EVENING','오늘의 포항 저녁')}</p>
-    ${EVENT?`<p class="evt in">🎫 ${esc(tx(EVENT.name))}<small>${L('Guest guide','참가자 안내')}</small></p>`:''}
-    <div class="vibe"><span class="hero" style="background-image:${url(sty.art)}" aria-hidden="true"></span>
-      <div class="vn"><h2 class="fit">${esc(LANG==='ko'?sty.ko:sty.en)}</h2>
-      <p class="side2">${esc(dayLabel(S.date))} · ${hm(S.from)}–${hm(S.from+S.hours*60)}</p></div></div>`;
-  if(!r){ app.innerHTML=`<section class="note" style="border-image-source:${url('note')}">${head}
-      <p class="desc">${L('We could not fit a good course into this time from here. Try starting earlier, staying longer or taking a taxi.','이 출발지와 시간으로는 알맞은 코스를 만들기 어려워요. 더 일찍 출발하거나, 시간을 늘리거나, 택시를 골라 보세요.')}</p>
-      <div class="acts"><button class="big" id="ch">${L('CHANGE TIME','시간 바꾸기')}</button></div></section>`;
-    $('ch').onclick=()=>{SND.play('click');renderSetup();}; return; }
-  const stops=r.stops, nPlaces=stops.filter(s=>EVE[s.id]).length, fare=stops.reduce((a,s)=>a+s.leg.fare,0)+r.back.fare;
-  const TAG={food:L('DINNER','저녁 식사'),cafe:L('CAFÉ','카페')};
-  const thumb=id=>THUMB[id]?`style="background-image:${url(THUMB[id])}"`:'';
-  const note=id=>{ if(EVE[id]&&EVE[id].en.note) return L(EVE[id].en.note,'저녁에는 일찍 닫는 가게가 많아요'); if(id==='canal') return L('Walk the canal path (cruises run in the daytime only)','운하 산책로 걷기 (크루즈는 낮에만 운항)'); return ''; };
-  app.innerHTML=`<section class="note" style="border-image-source:${url('note')}">${head}
-    <div class="why mix"><b>${L('BUILT FOR YOUR TIME','내 시간에 맞춘 코스')}</b>${L(
-      `Leave ${esc(tx(st.name))} at ${hm(S.from)} and be back by ${hm(r.end)}: ${nPlaces} place${nPlaces===1?'':'s'}, dinner${stops.some(s=>FOOD[s.id]&&FOOD[s.id].kind==='cafe')?' and a café':''}. Opening hours for ${esc(dayLabel(S.date))} are already checked.`,
-      `${hm(S.from)}에 ${esc(tx(st.name))}에서 출발해 ${hm(r.end)}까지 돌아오는 코스예요. 장소 ${nPlaces}곳과 저녁 식사${stops.some(s=>FOOD[s.id]&&FOOD[s.id].kind==='cafe')?', 카페':''}가 들어 있고, ${esc(dayLabel(S.date))} 영업시간을 미리 확인했어요.`)}</div>
-    ${switched?`<p class="getthere">${L('The bus takes too long for this time, so this course uses taxis.','이 시간에는 버스로 다녀오기 어려워서 택시 코스로 바꿨어요.')}</p>`:''}
-    <h3 class="route-h">▸ ${L('YOUR COURSE','코스')}<small>${S.mode==='bus'&&!switched?L('Walk + bus','도보 + 버스'):L('Walk + taxi','도보 + 택시')} · ${L('tap a stop for details','눌러서 자세히 보기')}</small></h3>
-    <p class="sum">${hm(S.from)} – ${hm(r.end)} · ${L('getting around','이동비')} ${L('about','약')} ${won(fare)} · ${L('entry free','입장 무료')} · ${L('meals not included','식사비 별도')}</p>
-    <ol class="tl">
-      <li class="tl-i"><span class="tl-t">${hm(S.from)}</span><span class="tl-c end"><span class="th" aria-hidden="true">${st.emoji}</span><span class="tl-b"><span class="nm">${esc(tx(st.name))}</span><span class="tm">${L('Start','출발')}</span></span></span></li>
-      ${stops.map(s=>{ const p=placeById[s.id], kind=p.kind; return `<li class="leg"><span>${esc(legText(s.leg))}</span></li><li class="tl-i">
-      <span class="tl-t">${hm(s.arr)}</span>
-      <button class="tl-c" data-p="${s.id}"><span class="th" ${thumb(s.id)} aria-hidden="true"></span>
-        <span class="tl-b"><span class="tgs"><span class="tg ${kind||'see'}">${TAG[kind]||L('SEE','명소')}</span></span><span class="nm">${esc(pname(s.id))}</span>
-        ${kind?`<span class="tm">${esc(pmenu(s.id))}</span>`:''}${note(s.id)?`<span class="tm">${esc(note(s.id))}</span>`:''}
-        ${kind?`<span class="perk"><b>${L('PARTNER PERK','제휴 혜택')}</b> ${esc(tx(PERK[kind]))} <i>${L('demo','예시')}</i></span>`:''}</span></button></li>`;}).join('')}
-      <li class="leg"><span>${esc(legText(r.back))}</span></li>
-      <li class="tl-i"><span class="tl-t">${hm(r.end)}</span><span class="tl-c end"><span class="th" aria-hidden="true">${st.emoji}</span><span class="tl-b"><span class="nm">${L('Back at','도착:')} ${esc(tx(st.name))}</span><span class="tm">${L(`${S.from+S.hours*60-r.end} min to spare`,`${S.from+S.hours*60-r.end}분 여유`)}</span></span></span></li></ol>
-    <p class="fine">${L('Travel times and taxi fares are estimates from Kakao route data (Nov 2026); real times change with traffic. Check restaurant hours on Kakao Map before you go.','이동 시간과 택시비는 카카오 경로 데이터(2026년 11월)를 바탕으로 한 추정치이며, 실제로는 교통 상황에 따라 달라질 수 있어요. 식당 영업시간은 가기 전에 카카오맵에서 한 번 더 확인해 주세요.')}${S.mode==='bus'?' '+L('Check the next bus on Kakao Map; evening buses can be less frequent.','저녁에는 버스 간격이 길 수 있으니 카카오맵에서 다음 버스를 확인하세요.'):''}</p>
-
-    <section class="perkbox" aria-labelledby="pkh"><h3 class="route-h" id="pkh">▸ ${L('YOUR GUEST PERKS','참가자 혜택')}<small>${L('Demo examples, not real partners yet','시연용 예시이며 실제 제휴 매장이 아닙니다')}</small></h3>
-      <p class="fine">${L('Show this code at partner places in your course. Each use is counted, so partners pay only for real visits.','코스에 있는 제휴 매장에서 이 코드를 보여 주세요. 사용할 때마다 기록되어, 매장은 실제 방문이 생긴 만큼만 비용을 냅니다.')}</p>
-      <button class="big alt" id="pk">${L('SHOW MY PERK CODE','혜택 코드 보기')}</button><p class="code" id="pkc" hidden></p></section>
-
-    <section class="stay ${fri?'hot':''}" aria-labelledby="sth"><h3 class="route-h" id="sth">▸ ${fri?L('EVENT ENDS ON A FRIDAY? STAY ONE MORE DAY','금요일에 행사가 끝났다면? 하루 더 머물러 보세요'):L('ONE MORE DAY IN POHANG?','포항에서 하루 더?')}</h3>
-      <p class="fine">${L('Your taste also fits a full-day course: Space Walk, Guryongpo, Homigot and more, with buses or taxis from Pohang Station.','같은 취향으로 스페이스워크, 구룡포, 호미곶 등을 도는 하루 코스도 준비되어 있어요.')}</p>
-      <p class="perk"><b>${L('STAY PERK','숙박 연장 혜택')}</b> ${L('Partner hotel: 15% off a second night','제휴 숙소 1박 연장 시 15% 할인')} <i>${L('demo','예시')}</i></p>
-      <div class="acts"><a class="big" id="fd" href="${fullDayLink()}" target="_blank" rel="noopener">${L('SEE MY FULL-DAY COURSE','하루 코스 보기')} ↗</a></div></section>
-
-    <div class="acts"><button class="big" id="sh">${L('SHARE','공유하기')}</button><button class="big alt" id="ch">${L('CHANGE TIME','시간 바꾸기')}</button></div>
-    <p class="toast" id="toast" role="status"></p>
-    <details class="basics"><summary>${L('TRAVEL BASICS','이동 팁')}</summary><ul>
-      <li>${L('Use the <b>Kakao T</b> app to call a taxi, or wave one down on main roads.','택시는 <b>카카오 T</b> 앱으로 부르거나 큰길에서 잡을 수 있어요.')}</li>
-      <li>${L('Use <b>Kakao Map</b> or <b>Naver Map</b> for directions. Google Maps does not give full transit or walking routes in Korea.','길찾기는 <b>카카오맵</b>이나 <b>네이버 지도</b>를 쓰세요. 구글 지도는 한국에서 대중교통·도보 길찾기가 제한적이에요.')}</li>
-      <li>${L('A transit card (T-money) works on Pohang city buses.','교통카드(티머니)로 포항 시내버스를 탈 수 있어요.')}</li></ul></details>
-    <details class="basics org"><summary>${L('FOR EVENT ORGANIZERS','행사 주최사용')}</summary>
-      <p>${L('Each event gets its own guide page and QR code (for badges, posters and welcome kits), with the venue and partner hotels set as start points. After the event, organizers and the city get a report on where guests went.',
-        '행사마다 전용 안내 페이지와 QR(명찰·포스터·웰컴키트용)을 만들고, 행사장과 제휴 숙소를 출발지로 미리 설정합니다. 행사가 끝나면 참가자들이 어디를 방문했는지 정리한 리포트를 주최사와 지자체에 제공합니다.')}</p>
-      <p class="fine">${L('Example:','예시:')} <a href="${SITE_URL}?event=hackathon">${SITE_URL.replace(/^https:\/\//,'')}?event=hackathon</a></p></details>
-    <div class="acts"><button class="ghost" id="ag">${L('START OVER','처음으로')}</button></div>
-  </section>`;
-  app.querySelectorAll('.tl-c[data-p]').forEach(b=>b.onclick=()=>openPlace(b.dataset.p));
+const TYPEART={coastal:'c_coastal_dreamer',nature:'c_sunrise_chaser',taste:'c_local_taste_hunter',kculture:'c_k_culture_explorer'};
+const TYPEKO={coastal:{name:'바다 몽상가',tag:'바다와 탁 트인 풍경, 느긋한 저녁을 좋아해요.'},taste:{name:'로컬 미식가',tag:'무엇을 먹을지가 여행의 중심이에요.'},kculture:{name:'K-컬처 탐험가',tag:'화면에서 본 한국과 그 뒤의 이야기를 찾아요.'},nature:{name:'자연 탐험가',tag:'맑은 공기와 숲길, 조용한 풍경에서 쉬어요.'}};
+const typeOf=T=>TYPES.find(t=>t.id===VIBES[T.vibe]);
+const tname=t=>LANG==='ko'?TYPEKO[t.id].name:t.name.toUpperCase();
+const chipsOf=T=>[T.mood==='calm'?L('Calm','차분하게'):L('Lively','활기차게'),T.company==='solo'?L('Solo','혼자'):L('With colleagues','동료와'),T.drink?L('A drink','술 한잔'):L('No drinks','술 없이'),
+  {seafood:L('Seafood','해산물'),meat:L('BBQ','고기'),market:L('Market food','시장 음식'),light:L('Simple meal','가볍게')}[T.food]];
+function renderVibe(){ rerender=renderVibe; const t=typeOf(S.T);
+  app.innerHTML=`<section class="note" style="border-image-source:${url('note')}">${steps(1)}
+    <p class="note-h">▸ ${L('YOUR POHANG VIBE IS…','나의 포항 바이브는…')}</p>
+    <div class="vibe"><span class="hero" style="background-image:${url(TYPEART[t.id])}" aria-hidden="true"></span>
+      <div class="vn"><h2 class="fit">${esc(tname(t))}</h2><p class="side2">${esc(t.emoji)} ${chipsOf(S.T).map(esc).join(' · ')}</p></div></div>
+    <p class="desc">${esc(LANG==='ko'?TYPEKO[t.id].tag:t.tagline)}</p>
+    ${evBadge()}
+    <h3 class="route-h">▸ 02 EXPLORE YOUR WAY<small>${L('When do you want to explore?','언제 둘러볼까요?')}</small></h3>
+    <div class="modes">${['eve','day'].map(m=>{ const p=presets(m), e=EVENTS[S.event], cfg=e?(m==='eve'?e.evening:e.nextday):null;
+      return `<button class="mode" data-m="${m}"><b>${m==='eve'?L('🌙 Tonight, after the event','🌙 행사 끝나고 오늘 저녁'):L('☀️ The day after','☀️ 행사 다음 날')}${cfg&&cfg.recommended?` <i>${L('recommended','추천')}</i>`:''}</b>
+        <span>${dayLabel(p.date)} · ${hm(p.from)}–${hm(p.until)} · ${esc(tx(PTS[p.start].name))} → ${esc(tx(PTS[p.end].name))}</span>
+        ${cfg?`<small>${esc(tx(cfg.note))}</small>`:`<small>${L('You can change the time and place on the next screen.','시간과 장소는 다음 화면에서 바꿀 수 있어요.')}</small>`}</button>`;}).join('')}</div>
+    <div class="acts"><button class="ghost" id="re">${L('RETAKE THE TEST','테스트 다시 하기')}</button></div></section>`;
   fitAll();
-  const say=m=>{$('toast').textContent=m};
-  $('pk').onclick=()=>{ SND.play('result'); const c=$('pkc'); if(c.hidden){ const code='PV-'+(EVENT_ID?EVENT_ID.slice(0,4).toUpperCase():'GUEST')+'-'+String(Math.floor(1000+Math.random()*9000));
-      c.innerHTML=`<b>${code}</b><small>${L('Valid today · demo','오늘만 유효 · 예시')}</small>`; c.hidden=false; track('perk_code',{event:EVENT_ID||'none'}); } };
-  $('fd').onclick=()=>track('fullday_click',{event:EVENT_ID||'none'});
-  $('ch').onclick=()=>{SND.play('click');renderSetup();};
-  $('sh').onclick=async()=>{ SND.play('click'); const link=SITE_URL+qsWith()+enc(S);
-    const text=L(`My Pohang evening: ${stops.map(s=>pname(s.id)).join(' → ')}`,`오늘의 포항 저녁: ${stops.map(s=>pname(s.id)).join(' → ')}`);
-    track('share',{event:EVENT_ID||'none'});
-    if(navigator.share){ try{ await navigator.share({title:'Pohang after the event',text,url:link}); return; }catch(e){ if(e&&e.name==='AbortError') return; } }
-    try{ await navigator.clipboard.writeText(text+'\n'+link); say(L('Link copied!','링크를 복사했어요!')); }catch(e){ say(link); } };
-  $('ag').onclick=()=>{SND.play('click');try{history.replaceState(null,'',location.pathname+location.search)}catch(e){} S.interest=S.food=null; renderStart();};
-  window.scrollTo({top:0}); }
+  app.querySelectorAll('.mode').forEach(b=>b.onclick=()=>{ SND.play('pick'); Object.assign(S,{mode:b.dataset.m},presets(b.dataset.m)); track('mode',{mode:S.mode,event:S.event||'none'}); renderCourse(true); });
+  $('re').onclick=()=>{SND.play('click');ans={};renderQ(0);}; window.scrollTo({top:0}); }
 
-// ---------- place detail ----------
-const IC={
- pin:'<svg viewBox="0 0 16 16"><path fill="#1d2747" d="M5 1h6v1h1v1h1v5h-1v2h-1v2h-1v2H9v1H7v-1H6v-2H5v-2H4V8H3V3h1V2h1zm1 4v3h4V5z"/></svg>',
- clock:'<svg viewBox="0 0 16 16"><path fill="#1d2747" d="M5 1h6v1h2v2h1v8h-1v2h-2v1H5v-1H3v-2H2V4h1V2h2zm1 2v1H4v8h2v1h4v-1h2V4h-2V3zm1 1h2v4h2v2H7z"/></svg>',
- won:'<svg viewBox="0 0 16 16"><path fill="#1d2747" d="M2 3h12v10H2zm1 2v6h10V5zm2 1h1v3h1V7h2v2h1V6h1v4H9V9H7v1H5z"/></svg>',
- sun:'<svg viewBox="0 0 16 16"><path fill="#1d2747" d="M7 0h2v2H7zM7 14h2v2H7zM0 7h2v2H0zM14 7h2v2h-2zM2 2h2v2H2zM12 2h2v2h-2zM2 12h2v2H2zM12 12h2v2h-2zM6 4h4v1h1v1h1v4h-1v1h-1v1H6v-1H5v-1H4V6h1V5h1z"/></svg>',
- cal:'<svg viewBox="0 0 16 16"><path fill="#1d2747" d="M4 1h2v2h4V1h2v2h2v12H2V3h2zm-1 5v8h10V6zm2 2h2v2H5zm4 0h2v2H9z"/></svg>',
+// ---------- STEP 02~04 ----------
+const stampKey=()=>'pvm-stamps-'+(S.event||'none');
+const getStamps=()=>{ try{ return JSON.parse(localStorage.getItem(stampKey())||'[]'); }catch(e){ return []; } };
+const setStamps=a=>{ try{ localStorage.setItem(stampKey(),JSON.stringify(a)); }catch(e){} };
+let tab='course', adjustOpen=false;
+function renderCourse(fresh){ rerender=()=>renderCourse(false); if(fresh){ tab='course'; adjustOpen=false; }
+  try{history.replaceState(null,'',qs()+enc())}catch(e){}
+  let r=plan(S), switched=false; if(S.travel==='bus'){ const rt=plan({...S,travel:'taxi'}); if(rt&&(!r||rt.score-r.score>40)){ r=rt; switched=true; } } // 버스로 식사·핵심 장소를 못 넣으면 택시 코스로
+  const t=typeOf(S.T), eve=S.mode==='eve';
+  const tabs=`<div class="tabs" role="tablist">${[['course','02 '+L('COURSE','코스')],['stamps','03 '+L('STAMPS','스탬프')],['benefits','04 '+L('BENEFITS','혜택')]].map(([k,w])=>`<button role="tab" aria-selected="${tab===k}" class="${tab===k?'on':''}" data-tab="${k}">${w}</button>`).join('')}</div>`;
+  const head=`${steps(tab==='course'?2:tab==='stamps'?3:4)}${evBadge()}
+    <div class="vibe sm"><span class="hero" style="background-image:${url(TYPEART[t.id])}" aria-hidden="true"></span>
+      <div class="vn"><p class="note-h">${eve?L('🌙 TONIGHT, AFTER THE EVENT','🌙 행사 끝나고 오늘 저녁'):L('☀️ THE DAY AFTER','☀️ 행사 다음 날')}</p><h2 class="fit">${esc(tname(t))}</h2>
+      <p class="side2">${chipsOf(S.T).map(esc).join(' · ')}</p></div></div>${tabs}`;
+  const body=tab==='course'?courseBody(r,switched):tab==='stamps'?stampBody(r):benefitBody(r);
+  app.innerHTML=`<section class="note" style="border-image-source:${url('note')}">${head}${body}
+    <div class="acts"><button class="big alt" id="sh">${L('SHARE','공유하기')}</button><button class="ghost" id="sw">${eve?L('SEE THE DAY AFTER','다음 날 코스 보기'):L('SEE TONIGHT','오늘 저녁 코스 보기')}</button><button class="ghost" id="ag">${L('START OVER','처음으로')}</button></div><p class="toast" id="toast" role="status"></p></section>`;
+  fitAll(); bindCourse(r);
+  if(fresh) window.scrollTo({top:0}); }
+function adjustPanel(){ const eve=S.mode==='eve', e=EVENTS[S.event];
+  const chip=(k,v,label)=>{ const on=String(S[k])===String(v); return `<button type="button" data-k="${k}" data-v="${v}" aria-pressed="${on}" class="${on?'on':''}">${label}</button>`; };
+  const uniq=a=>[...new Set(a)];
+  const dates=uniq([presets(S.mode).date,S.date,...[1,2].map(n=>addDays(presets(S.mode).date,n))]).sort();
+  const froms=uniq([...(eve?[1020,1080,1140,1200,1260]:[600,660,720,780]),S.from]).sort((a,b)=>a-b);
+  const untils=uniq([...(eve?[1260,1320,1380,1440]:[900,960,1020,1080,1140,1200]),S.until]).sort((a,b)=>a-b);
+  const starts=uniq([...(eve&&e?[e.venue]:[]),...HOTELS,...(!eve&&e?[e.venue]:[]),S.start]), ends=uniq([...(eve?HOTELS:ENDS),S.end]);
+  return `<details class="adjust"${adjustOpen?' open':''}><summary>✎ ${L('ADJUST','조정하기')} <span>${dayLabel(S.date)} · ${hm(S.from)}–${hm(S.until)} · ${esc(tx(PTS[S.start].name))} → ${esc(tx(PTS[S.end].name))}</span></summary>
+    <p class="fine">${e?L('Filled in from the event. Change anything that is different for you.','행사 정보로 미리 채웠어요. 나와 다른 부분만 바꾸세요.'):L('Set your own time and place.','시간과 장소를 직접 정하세요.')}</p>
+    <div class="setup">
+      <fieldset><legend>${L('DATE','날짜')}</legend><div class="chips">${dates.map(x=>chip('date',x,dayLabel(x))).join('')}</div></fieldset>
+      <fieldset><legend>${eve?L('LEAVE FROM','출발 장소'):L('START FROM (AFTER CHECK-OUT)','출발 장소 (체크아웃 후)')}</legend><div class="chips">${starts.map(s=>chip('start',s,esc(tx(PTS[s].name)))).join('')}</div></fieldset>
+      <fieldset><legend>${L('START TIME','출발 시각')}</legend><div class="chips">${froms.map(f=>chip('from',f,hm(f))).join('')}</div></fieldset>
+      <fieldset><legend>${eve?L('BACK TO','돌아갈 곳'):L('LEAVING POHANG FROM','돌아가는 곳')}</legend><div class="chips">${ends.map(s=>chip('end',s,esc(tx(PTS[s].name)))).join('')}</div></fieldset>
+      <fieldset><legend>${eve?L('BACK BY','돌아갈 시각'):L('TRAIN / BUS LEAVES AT','기차·버스 출발 시각')}</legend><div class="chips">${untils.filter(u=>u>S.from+60).map(u=>chip('until',u,hm(u))).join('')}</div></fieldset>
+      <fieldset><legend>${L('GETTING AROUND','이동 방법')}</legend><div class="chips">${chip('travel','taxi',L('🚕 Walk + taxi','🚕 도보 + 택시'))}${chip('travel','bus',L('🚌 Walk + bus','🚌 도보 + 버스'))}</div></fieldset>
+    </div></details>`; }
+function whyLine(v){ const T=S.T, out=[];
+  if(v.kind==='sight'&&(v.v[T.vibe]||0)>=2) out.push(L('fits your type','내 유형에 맞음'));
+  if(v.mood===T.mood) out.push(T.mood==='calm'?L('calm','차분한 곳'):L('lively','활기찬 곳'));
+  if(T.company==='group'&&v.group) out.push(L('good for groups','단체 OK'));
+  if(v.kind==='food'&&(v.food||[]).includes(T.food)) out.push(L('your food pick','고른 메뉴'));
+  if(v.ocean) out.push(L('sea view','바다 전망'));
+  if(S.mode==='eve'&&v.night) out.push(L('night view','야경'));
+  return out.length?`<span class="why-l">✓ ${out.map(esc).join(' · ')}</span>`:''; }
+function courseBody(r,switched){ const eve=S.mode==='eve';
+  if(!r) return adjustPanel()+`<p class="desc">${L('This time is too short for a good course from here. Try leaving earlier or staying longer.','이 시간으로는 알맞은 코스를 만들기 어려워요. 더 일찍 출발하거나 시간을 늘려 보세요.')}</p>`;
+  const fare=r.stops.reduce((a,s)=>a+s.leg.fare,0)+r.back.fare, TAG={sight:L('SEE','명소'),food:eve?L('DINNER','저녁'):L('LUNCH','점심'),bar:L('DRINKS','한잔'),cafe:L('CAFÉ','카페')};
+  const st=PTS[S.start], en=PTS[S.end];
+  return `${adjustPanel()}
+    ${switched?`<p class="getthere">${L('The bus takes too long for this time, so this course uses taxis.','이 시간에는 버스로 다니기 어려워서 택시 코스로 바꿨어요.')}</p>`:''}
+    <p class="sum">${hm(S.from)} – ${hm(r.end)} · ${L('getting around about','이동비 약')} ${won(fare)} · ${L('food and drinks not included','식비 별도')}</p>
+    <ol class="tl">
+      <li class="tl-i"><span class="tl-t">${hm(S.from)}</span><span class="tl-c end"><span class="th em" aria-hidden="true">${st.emoji}</span><span class="tl-b"><span class="nm">${esc(tx(st.name))}</span><span class="tm">${eve?L('Leave the venue','행사장 출발'):L('After check-out','체크아웃 후 출발')}</span></span></span></li>
+      ${r.stops.map(s=>{ const v=V[s.id]; return `<li class="leg"><span>${esc(legText(s.leg))}</span></li><li class="tl-i"><span class="tl-t">${hm(s.arr)}</span>
+        <button class="tl-c" data-p="${s.id}"><span class="th" style="background-image:${url(v.art||'ic_wave')}" aria-hidden="true"></span>
+        <span class="tl-b"><span class="tgs"><span class="tg k-${v.kind}">${TAG[v.kind]}</span>${PARTNER.has(s.id)?`<span class="tg partner">${L('PARTNER · DEMO','제휴 · 예시')}</span>`:''}</span>
+        <span class="nm">${esc(vname(s.id))}</span>${v.kind!=='sight'?`<span class="tm">${esc(vmenu(s.id))}</span>`:''}${whyLine(v)}</span></button></li>`;}).join('')}
+      <li class="leg"><span>${esc(legText(r.back))}</span></li>
+      <li class="tl-i"><span class="tl-t">${hm(r.end)}</span><span class="tl-c end"><span class="th em" aria-hidden="true">${en.emoji}</span><span class="tl-b"><span class="nm">${esc(tx(en.name))}</span><span class="tm">${eve?L(`${S.until-r.end} min to spare before ${hm(S.until)}`,`${hm(S.until)}까지 ${S.until-r.end}분 여유`):L(`Departure ${hm(S.until)} · ${S.until-r.end} min early`,`${hm(S.until)} 출발 · ${S.until-r.end}분 전 도착`)}</span></span></span></li></ol>
+    <p class="fine">${L('Places are picked for your answers first. Partner places only come first when they fit you as well as the others, and are never added just because they are partners. Travel times are estimates; check hours on Kakao Map before you go.','취향에 맞는 곳을 먼저 고릅니다. 제휴 매장은 취향 점수가 비슷할 때만 앞에 오고, 제휴라는 이유만으로 코스에 들어가지 않습니다. 이동 시간은 추정치이며, 영업시간은 가기 전 카카오맵에서 확인해 주세요.')}</p>`; }
+const SKINS=[{e:'🧢',n:{en:'Seagull cap',ko:'갈매기 모자'}},{e:'🧣',n:{en:'Gwamegi scarf',ko:'과메기 목도리'}},{e:'🕶',n:{en:'Steelworks shades',ko:'제철소 선글라스'}},{e:'🦀',n:{en:'Snow crab badge',ko:'대게 배지'}},{e:'🎒',n:{en:'Yeongildae backpack',ko:'영일대 배낭'}}];
+function stampBody(r){ const got=getStamps(), ids=r?r.stops.map(s=>s.id):[];
+  return `<p class="desc">${L('Scan the QR code at each place to collect a stamp. Stamps unlock items for your character and rewards in step 04.','방문한 곳의 QR을 찍으면 스탬프가 쌓이고, 캐릭터 아이템과 04단계 리워드가 열려요.')}</p>
+    <div class="stampgrid">${ids.map(id=>{ const on=got.includes(id); return `<div class="stamp ${on?'on':''}"><span class="sc" style="background-image:${url(V[id].art||'ic_wave')}" aria-hidden="true"></span>
+      <b>${esc(vname(id))}</b>${on?`<i>✓ ${L('STAMPED','적립 완료')}</i>`:`<button class="scan" data-id="${id}">${L('SCAN QR (DEMO)','QR 찍기 (시연)')}</button>`}</div>`;}).join('')}</div>
+    <div class="skins"><span class="hero mini" style="background-image:${url(TYPEART[typeOf(S.T).id])}" aria-hidden="true"></span><div><b>${L('MY CHARACTER','내 캐릭터')} · ${got.length}/${SKINS.length}</b>
+      <span class="sk">${SKINS.map((s,i)=>`<em class="${i<got.length?'on':''}" title="${esc(tx(s.n))}">${i<got.length?s.e:'🔒'}</em>`).join('')}</span></div></div>
+    <p class="fine">${L('In the real service each place shows its own QR, so a stamp is proof of an actual visit. Those visits become the data for partner fees and the local impact report.','실제 서비스에서는 매장마다 QR을 두므로, 스탬프가 실제 방문의 증거가 됩니다. 이 방문 기록이 제휴 수수료와 지역 경제효과 리포트의 근거가 됩니다.')}</p>
+    ${got.length?`<button class="ghost" id="rs">${L('RESET DEMO STAMPS','시연 스탬프 초기화')}</button>`:''}`; }
+function benefitBody(r){ const got=getStamps().length, ids=r?r.stops.map(s=>s.id).filter(id=>PARTNER.has(id)):[];
+  const tiers=[[1,{en:'Welcome drink at a partner café',ko:'제휴 카페 웰컴 음료'}],[3,{en:'Pohang local goods voucher',ko:'포항 로컬 굿즈 교환권'}],[5,{en:'Coupon pack for your next visit',ko:'재방문 쿠폰 팩'}]];
+  return `<h3 class="route-h">▸ ${L('PARTNER PERKS IN YOUR COURSE','내 코스의 제휴 혜택')}<small>${L('Paid by the place · example','매장 부담 · 예시')}</small></h3>
+    ${ids.length?`<ul class="perks">${ids.map(id=>`<li><b>${esc(vname(id))}</b><span>${esc(tx(PERK[V[id].kind]))}</span></li>`).join('')}</ul>`:`<p class="fine">${L('No partner places in this course. Your course is built on your taste, not on partnerships.','이번 코스에는 제휴 매장이 없어요. 코스는 제휴 여부가 아니라 취향으로 만들어집니다.')}</p>`}
+    <button class="big alt" id="pk">${L('SHOW MY GUEST CODE','참가자 코드 보기')}</button><p class="code" id="pkc" hidden></p>
+    <h3 class="route-h">▸ ${L('STAMP REWARDS','스탬프 리워드')}<small>${L('Paid by the organizer or city · example','주최사·지자체 부담 · 예시')}</small></h3>
+    <ul class="tiers">${tiers.map(([n,w])=>`<li class="${got>=n?'on':''}"><b>${n} ${L(n>1?'stamps':'stamp','개')}</b><span>${esc(tx(w))}</span>${got>=n?`<i>${L('UNLOCKED','획득')}</i>`:''}</li>`).join('')}</ul>
+    <section class="stay"><h3 class="route-h">▸ ${S.mode==='eve'?L('STAY ONE MORE DAY?','하루 더 머물러 볼까요?'):L('STAY ANOTHER NIGHT?','하룻밤 더 머물까요?')}</h3>
+      <p class="perk"><b>${L('STAY PERK','숙박 연장 혜택')}</b> ${L('Partner hotel: 15% off an extra night','제휴 숙소 1박 연장 15% 할인')} <i>${L('example','예시')}</i></p></section>
+    <details class="basics org"><summary>${L('FOR ORGANIZERS AND THE CITY','주최사·지자체용')}</summary>
+      <p>${L('Each event gets its own page and QR, with the venue, dates and hotels filled in. Stamps show where guests actually went, and become a local impact report for the organizer and the city.','행사마다 장소·일정·숙소가 입력된 전용 페이지와 QR을 만듭니다. 스탬프로 확인된 방문 기록은 주최사와 지자체를 위한 지역 경제효과 리포트가 됩니다.')}</p></details>`; }
+function bindCourse(r){
+  app.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{ tab=b.dataset.tab; SND.play('click'); track('tab',{tab}); renderCourse(false); });
+  app.querySelectorAll('.tl-c[data-p]').forEach(b=>b.onclick=()=>openPlace(b.dataset.p));
+  const ad=app.querySelector('.adjust'); if(ad) ad.ontoggle=()=>{ adjustOpen=ad.open; };
+  app.querySelectorAll('.adjust .chips button').forEach(b=>b.onclick=()=>{ const k=b.dataset.k,v=b.dataset.v; S[k]=(k==='from'||k==='until')?+v:v;
+    if(S.until<=S.from+60) S.until=S.from+180; SND.play('pick'); adjustOpen=true; track('adjust',{k}); renderCourse(false); });
+  app.querySelectorAll('.scan').forEach(b=>b.onclick=()=>{ const a=getStamps(); if(!a.includes(b.dataset.id)) a.push(b.dataset.id); setStamps(a); SND.play('stamp'); track('stamp',{item_id:b.dataset.id,event:S.event||'none'}); renderCourse(false); });
+  if($('rs')) $('rs').onclick=()=>{ setStamps([]); SND.play('back'); renderCourse(false); };
+  if($('pk')) $('pk').onclick=()=>{ SND.play('result'); const c=$('pkc'); c.innerHTML=`<b>PV-${(S.event||'GUEST').slice(0,4).toUpperCase()}-${Math.floor(1000+Math.random()*9000)}</b><small>${L('Show this at partner places · example','제휴 매장에서 보여 주세요 · 예시')}</small>`; c.hidden=false; track('guest_code',{event:S.event||'none'}); };
+  $('sw').onclick=()=>{ SND.play('click'); const m=S.mode==='eve'?'day':'eve'; Object.assign(S,{mode:m},presets(m)); track('mode',{mode:m,event:S.event||'none'}); renderCourse(true); };
+  $('ag').onclick=()=>{ SND.play('click'); try{history.replaceState(null,'',location.pathname+location.search)}catch(e){} ans={}; S.T=null; renderStart(); };
+  $('sh').onclick=async()=>{ SND.play('click'); const link=SITE_URL+qs()+enc(); const text=L('My Pohang course: ','나의 포항 코스: ')+(r?r.stops.map(s=>vname(s.id)).join(' → '):'');
+    track('share',{event:S.event||'none'});
+    if(navigator.share){ try{ await navigator.share({title:"What's Your Pohang Vibe? · Event guests",text,url:link}); return; }catch(e){ if(e&&e.name==='AbortError') return; } }
+    try{ await navigator.clipboard.writeText(text+'\n'+link); $('toast').textContent=L('Link copied!','링크를 복사했어요!'); }catch(e){ $('toast').textContent=link; } }; }
+
+// ---------- 장소 상세 ----------
+const IC={clock:'<svg viewBox="0 0 16 16"><path fill="#1d2747" d="M5 1h6v1h2v2h1v8h-1v2h-2v1H5v-1H3v-2H2V4h1V2h2zm1 2v1H4v8h2v1h4v-1h2V4h-2V3zm1 1h2v4h2v2H7z"/></svg>',
+ sun:'<svg viewBox="0 0 16 16"><path fill="#1d2747" d="M7 0h2v2H7zM7 14h2v2H7zM0 7h2v2H0zM14 7h2v2h-2zM6 4h4v1h1v1h1v4h-1v1h-1v1H6v-1H5v-1H4V6h1V5h1z"/></svg>',
  chat:'<svg viewBox="0 0 16 16"><path fill="#1d2747" d="M2 2h12v9H8l-3 3v-3H2zm1 1v7h3v2l2-2h5V3zm2 3h6v1H5z"/></svg>',
  tip:'<svg viewBox="0 0 16 16"><path fill="#1d2747" d="M6 1h4v1h1v1h1v5h-1v1h-1v2H6V9H5V8H4V3h1V2h1zm0 11h4v1H6zm1 2h2v1H7z"/></svg>'};
-function openPlace(id){
-  const p=placeById[id]; if(!p) return; SND.play('open'); track('place_open',{item_id:id});
-  const e=EVE[id], f=FD[id], ko=LANG==='ko';
-  const why=ko?((e&&e.ko.why)||(f&&f.ko.why)||p.why):p.why;
-  const hours=ko?((e&&e.ko.hours)||(f&&f.ko.hours)||p.hours):((e&&e.en.hours)||[p.hours,p.closed].filter(Boolean).join(' · '));
-  const cost=ko?(e&&e.ko.cost):((e&&e.en.cost)||p.cost), time=e?(ko?e.ko.time:e.en.time):null;
-  const art=THUMB[id]?[THUMB[id]]:[], ph=(p.photos||[]).map(x=>x.src), g=[...art,...ph], q=encodeURIComponent(p.mapQuery||p.nameKo);
-  const row=(ic,label,val)=>`<div class="row">${IC[ic]}<div><b>${label}</b>${val}</div></div>`, opt=(ic,label,v)=>v?row(ic,label,esc(v)):'';
+const PHRASE={bar:{ko:'여기 추천 메뉴가 뭐예요?',romanized:'Yeogi chucheon menyuga mwoyeyo?',en:'What do you recommend here?'},cafe:{ko:'여기서 먹고 갈게요',romanized:'Yeogiseo meokgo galgeyo',en:'For here, please'},
+  meat:{ko:'2인분 주세요',romanized:'I-inbun juseyo',en:'Two servings, please'},seafood:{ko:'오늘 뭐가 제일 신선해요?',romanized:'Oneul mwoga jeil sinseonhaeyo?',en:"What's freshest today?"},
+  familiar:{ko:'이거 하나 주세요',romanized:'Igeo hana juseyo',en:'One of these, please'},sight:{ko:'바다 쪽으로 어떻게 가요?',romanized:'Bada jjogeuro eotteoke gayo?',en:'How do I get to the beach?'}};
+function openPlace(id){ const v=V[id], b=v.b||{}, ko=LANG==='ko'; SND.play('open'); track('place_open',{item_id:id});
+  const why=v.why?tx(v.why):(ko&&v.ko&&v.ko.why)||b.why, hours=v.hours?tx(v.hours):(ko&&v.ko&&v.ko.hours)||[b.hours,b.closed].filter(Boolean).join(' · ');
+  const phrase=b.koreanPhrase||PHRASE[v.kind==='food'?((v.food||[])[0]==='meat'?'meat':(v.food||[]).includes('seafood')?'seafood':'familiar'):v.kind];
+  const photo=(b.photos||[])[0], q=encodeURIComponent(b.mapQuery||b.nameKo||(v.name&&v.name.ko)||'');
+  const kakao=v.kakao?`https://place.map.kakao.com/${v.kakao}`:(b.kakaoUrl||('https://map.kakao.com/?q='+q));
+  const rating=v.rating||(b.rating&&String(b.rating).match(/[\d.]+ \(\d+\)/)||[''])[0]||(typeof b.rating==='string'?b.rating:'');
+  const row=(ic,label,val)=>val?`<div class="row">${IC[ic]}<div><b>${label}</b>${val}</div></div>`:'';
   const ov=document.createElement('div'); ov.className='overlay';
   ov.innerHTML=`<div class="modal" role="dialog" aria-modal="true" aria-labelledby="mt">
-    <div class="m-top"><h2 id="mt">${esc(pname(id))}<small>${esc(ko?p.name:p.nameKo)}</small></h2><button class="x" aria-label="${L('Close','닫기')}"></button></div>
-    <div class="gal${g.length>1?'':' solo'}"><div class="main" id="gm" style="background-image:${url(g[0]||'')};${p.kind?'background-size:contain;background-color:#f7edd8;background-repeat:no-repeat;image-rendering:pixelated':''}"></div>
-      <div class="side">${g.length>1?g.slice(0,4).map((k,i)=>`<div role="button" tabindex="0" data-k="${k}" class="${i<art.length?'art':'ph'}${i===0?' on':''}" style="background-image:${url(k)}"></div>`).join(''):''}</div></div>
-    ${ph.length?`<p class="gal-cap">📷 ${esc(p.photos[0].credit)} · ${esc(p.photos[0].license)}</p>`:''}
+    <div class="m-top"><h2 id="mt">${esc(vname(id))}<small>${esc(ko?(v.name?v.name.en:b.name):(v.name?v.name.ko:b.nameKo))}${PARTNER.has(id)?' · '+L('PARTNER (EXAMPLE)','제휴 (예시)'):''}</small></h2><button class="x" aria-label="${L('Close','닫기')}"></button></div>
+    <div class="gal solo"><div class="main" style="background-image:${photo?`url('${photo.src}')`:url(v.art||'ic_wave')};${photo?'':'background-size:contain;background-color:#f7edd8;background-repeat:no-repeat;image-rendering:pixelated'}"></div></div>
+    ${photo?`<p class="gal-cap">📷 ${esc(photo.credit)} · ${esc(photo.license)}</p>`:''}
     <p class="m-desc">${esc(why)}</p>
     <div class="m-grid"><div class="rows">
-      ${p.kind?opt('tip',L('WHAT TO ORDER','추천 메뉴'),pmenu(id))+opt('sun',L('RATING','평점'),ko?null:p.rating):opt('clock',L('TIME NEEDED','머무는 시간'),time)+opt('won',L('COST','비용'),cost)}
-      ${hours?row('cal',L('HOURS','영업시간'),esc(hours)):''}
-      ${p.koreanPhrase?row('chat',L('USEFUL KOREAN PHRASE','한국어 표현'),`<span class="ko">“${esc(p.koreanPhrase.ko)}”</span><span class="rm">${esc(p.koreanPhrase.romanized)} · ${esc(p.koreanPhrase.en)}</span>`):''}
+      ${v.kind!=='sight'?row('tip',L('WHAT TO ORDER','추천 메뉴'),esc(vmenu(id))):''}
+      ${row('sun',L('KAKAO MAP RATING','카카오맵 평점'),esc(rating))}
+      ${row('clock',L('HOURS','영업시간'),esc(hours)+(v.isNew&&v.kind!=='sight'?`<br><small>${L('Days off not checked yet','휴무일은 확인 중')}</small>`:''))}
+      ${phrase?row('chat',L('USEFUL KOREAN PHRASE','한국어 표현'),`<span class="ko">“${esc(phrase.ko)}”</span><span class="rm">${esc(phrase.romanized)} · ${esc(phrase.en)}</span>`):''}
     </div><div class="mapbox"><div class="map" style="background-image:${url('map')}" aria-hidden="true"></div>
-      <div style="display:grid;gap:6px"><a class="mapbtn" href="${p.kakaoUrl||('https://map.kakao.com/?q='+q)}" target="_blank" rel="noopener">${L('Kakao Map','카카오맵')} ↗</a>
+      <div style="display:grid;gap:6px"><a class="mapbtn" href="${kakao}" target="_blank" rel="noopener">${L('Kakao Map','카카오맵')} ↗</a>
       <a class="mapbtn alt" href="https://map.naver.com/p/search/${q}" target="_blank" rel="noopener">${L('Naver Map','네이버 지도')} ↗</a></div></div></div></div>`;
   const close=()=>{SND.play('back');ov.remove();document.removeEventListener('keydown',key)}, key=ev=>{if(ev.key==='Escape')close()};
   ov.onclick=ev=>{if(ev.target===ov)close()}; ov.querySelector('.x').onclick=close; document.addEventListener('keydown',key);
-  ov.querySelectorAll('.side div').forEach(dv=>{const sw=()=>{ov.querySelector('#gm').style.backgroundImage=url(dv.dataset.k); ov.querySelectorAll('.side div').forEach(x=>x.classList.toggle('on',x===dv));};dv.onclick=sw;dv.onkeydown=ev=>{if(ev.key==='Enter')sw()}});
   document.body.appendChild(ov); ov.querySelector('.x').focus(); }
 
-// ---------- boot ----------
-function boot(){ const s=dec(location.hash); if(s){ Object.assign(S,s); renderResult(); } else renderStart(); }
-window.addEventListener('hashchange',boot);
-window.__pvm={plan,S,EVE,FD,leg}; // 검증용
-boot();
+// ---------- 시작 ----------
+const s0=dec(location.hash); if(s0){ Object.assign(S,s0); renderCourse(true); } else renderStart();
+window.__pvm={plan,S,V,VENUES,EVENTS,PTS,presets,leg,vscore};
 })();

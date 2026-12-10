@@ -9,8 +9,8 @@ head = s[:s.index('<main class="game"')]
 # 기존 사이트의 GA(GTM) 연결은 빼서 기록이 섞이지 않게 함
 head = re.sub(r'<!-- Google tag -->.*?<!-- End Google tag -->\n', '', head, flags=re.S)
 head = head.replace('<html lang="en">', '<html lang="ko">')
-title = 'Pohang After the Event · 행사 후 포항 저녁 코스'
-desc = 'For event guests in Pohang: pick your start point, free time and taste, and get an evening course with travel times, costs and Korean phrases.'
+title = "What's Your Pohang Vibe? · 행사 참가자용 포항 코스"
+desc = 'For event guests in Pohang: your event schedule fills in automatically. Find your vibe and get a course for tonight or the day after, with stamps and local perks.'
 head = re.sub(r'<title>.*?</title>', f'<title>{title}</title>', head)
 head = re.sub(r'(<meta (?:name="description"|property="og:description") content=")[^"]*', lambda m: m.group(1)+desc, head)
 head = re.sub(r'(<meta property="og:title" content=")[^"]*', lambda m: m.group(1)+title, head)
@@ -22,6 +22,9 @@ food = courses['food']
 out = head + '<main class="game" id="app" aria-live="polite"></main>\n'
 out += '<script type="application/json" id="d-assets">' + block('d-assets') + '</script>\n'
 out += '<script type="application/json" id="d-places">' + block('d-places') + '</script>\n'
+out += '<script type="application/json" id="d-types">' + block('d-types') + '</script>\n'
+out += '<script type="application/json" id="d-q1">' + json.dumps(courses['q1'], separators=(',', ':')) + '</script>\n'
+out += '<script type="application/json" id="d-pairs">' + (root/'src/pairs.json').read_text(encoding='utf-8').replace('</', '<\\/') + '</script>\n'
 out += '<script type="application/json" id="d-food">' + json.dumps(food, ensure_ascii=False, separators=(',', ':')).replace('</', '<\\/') + '</script>\n'
 out += '<script>\n' + (root/'src/app.js').read_text(encoding='utf-8') + '\n</script>\n</body>\n</html>\n'
 (root/'index.html').write_text(out, encoding='utf-8')
