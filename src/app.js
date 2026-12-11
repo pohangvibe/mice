@@ -353,7 +353,23 @@ function plan(o){ // o:{mode:'eve'|'day', date, start, end, from, until, travel,
       dfs(v.id,lv,used,stops,sc+vscore(v,T,o.mode,arr,d),trav+m.min,wait+w,nS+(spot?1:0),meal|bit,hasX||x,nP+(v.pspot?1:0),nPT+(isPartner(v.id)?1:0),nSi+(k==='sight'?1:0));
       stops.pop(); used.delete(v.id); } };
   dfs(o.start,o.from,new Set(),[],0,0,0,0,0,false,0,0,0);
-  return best; }
+  return best&&stretch(best,o,d,eve); }
+
+// 남는 시간 채우기: 코스가 일찍 끝나면 남는 시간을 장소별 머무는 시간에 나눠 종료 시각에 맞춘다
+// (명소·카페·체험 우선, 한 곳당 최대 60분 · 원래 머무는 시간의 1.5배까지, 영업시간·식사 시간대 안에서만)
+function stretch(best,o,d,eve){ const target=o.until-(eve?15:30); let slack=target-best.end; if(slack<15) return best;
+  const st=best.stops.map(s=>({...s})), order=st.map((s,i)=>i).sort((a,b)=>{ const p=k=>k==='sight'||k==='exp'?0:k==='cafe'||k==='shop'?1:k==='bar'?2:3; return p(V[st[a].id].kind)-p(V[st[b].id].kind); });
+  const fits=(s,arr)=>{ const v=V[s.id]; if(v.kind==='food'){ if(eve&&arr>1290) return false; if(!eve&&!s.dinner&&arr>840) return false; }
+    return v.win(d).some(([a,b])=>arr>=a&&arr<=b); };
+  for(let round=0;round<2&&slack>=10;round++) for(const i of order){ if(slack<10) break; const s=st[i], v=V[s.id], base=s.lv-s.arr;
+    const room=v.win(d).find(([a,b])=>s.arr>=a&&s.arr<=b), close=room?room[1]+(v.kind==='sight'?60:20):s.lv; // 마지막 입장 뒤로는 조금만 더 머문다
+    let ext=Math.min(slack,Math.round(Math.min(60,base*0.5)/(round+1)),Math.max(0,close-s.lv)); ext=Math.floor(ext/5)*5; if(ext<5) continue;
+    // 뒤 장소들이 영업시간·식사 시간대를 지키는지 확인 (대기 시간이 있으면 그만큼 흡수)
+    let ok=true, shift=ext; for(let j=i+1;j<st.length&&shift>0;j++){ const n=st[j], w=Math.max(0,n.arr-(st[j-1].lv+n.leg.min)); shift=Math.max(0,shift-w); if(shift&&!fits(n,n.arr+shift)){ ok=false; break; } }
+    if(!ok) continue;
+    s.lv+=ext; for(let j=i+1;j<st.length;j++){ const n=st[j], arr=Math.max(n.arr,st[j-1].lv+n.leg.min), dt=arr-n.arr; n.arr+=dt; n.lv+=dt; }
+    const end=st[st.length-1].lv+best.back.min; slack=target-end; }
+  const end=st[st.length-1].lv+best.back.min; return end<=o.until-(eve?10:20)?{...best,stops:st,end}:best; }
 
 // 편집한 코스: 고른 순서대로 실제 이동시간·영업시간·머무는 시간을 다시 계산
 function route(o,ids){ const d=dayInfo(o.date), eve=o.mode==='eve', tEnd=o.until-(eve?10:20);
