@@ -446,16 +446,12 @@ function renderStart(){ rerender=renderStart; const e=EVENTS[S.event];
     </div>
     <div class="c-st-sheet">
       ${e?`<p class="c-ticket"><span>🎫</span><b>${esc(tx(e.name))}</b></p>`:''}
-      <h1 class="c-display">${L('Your Event.<br>Your Vibe.<br>Your <em>Pohang.</em>','행사를 넘어,<br>나만의 <em>포항</em>을<br>발견하다')}</h1>
-      <p class="c-lead">${L('Discover your travel vibe, explore Pohang, and unlock exclusive local perks.','취향 테스트로 내 여행 유형을 찾고, 맞춤 코스와 참가자 전용 로컬 혜택을 만나 보세요.')}</p>
-      <button class="c-btn c-go" id="go"><span>${e?L('Find My Vibe','내 바이브 찾기'):L('Choose my event','내 행사 고르기')} ▶</span><small>${L('Vibe test · custom course','취향 테스트 · 맞춤 여행 코스')}</small></button>
-      <button class="c-btn sub c-go" id="gp"><span>🎟 ${L('Explore Local Perks','로컬 혜택 둘러보기')}</span><small>${L(`${PASS_IDS.length} perks for event guests · no test needed`,`행사 참가자 전용 혜택 ${PASS_IDS.length}곳 · 테스트 없이 바로`)}</small></button>
+      <h1 class="c-display">${L('After the event,<br>take a trip in <em>Pohang</em>','행사 끝나고,<br><em>포항</em> 여행 떠나볼까요?')}</h1>
+      <p class="c-lead">${L('A quick vibe test finds your travel type, then we build a course for your free time.','취향 테스트로 내 여행 유형을 찾고, 남는 시간에 딱 맞는 코스를 짜 드려요.')}</p>
+      <button class="c-btn" id="go">${e?L('Start my trip','포항 여행 시작'):L('Choose my event','내 행사 고르기')}</button>
       <button class="c-st-about" id="ab">${L('How it works','어떻게 이용하나요?')}</button>
-      <button class="c-st-about c-admlink" id="adm">📊 ${L('For organizers: results dashboard','행사 주최자용 성과 대시보드')}</button>
     </div>${nav('home')}</section>`;
   $('go').onclick=()=>{SND.play('click');SND.startMusic();track('start',{event:S.event||'none'}); e?renderSetup(true):renderEvents();};
-  $('adm').onclick=openAdmin;
-  $('gp').onclick=()=>{ track('start_pass',{event:S.event||'none'}); goNav('pass'); };
   $('ab').onclick=()=>{ SND.play('open'); const ov=document.createElement('div'); ov.className='c-ov';
     ov.innerHTML=`<div class="c-sheet c-about" role="dialog" aria-modal="true" aria-labelledby="abt"><div class="c-shbody">
       <h2 id="abt">${L('How it works','이렇게 진행돼요')}</h2>
