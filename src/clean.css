@@ -214,3 +214,30 @@ body.clean .game{max-width:480px;margin:0 auto;padding:0;border:0;min-height:100
 @media (min-width:481px){ .c-ov{align-items:center;padding:24px} .c-sheet{max-height:86vh;border-radius:24px;border-bottom:var(--bd);box-shadow:0 6px 0 var(--ink)} }
 @media (max-width:480px){ body.clean .game{box-shadow:none} }
 @media (prefers-reduced-motion:reduce){ .c-prog i,.c-ov,.c-sheet{transition:none;animation:none} .c-opt.on::before{animation:none} }
+
+/* ---------- 첫 화면: 앱 온보딩 ---------- */
+.c-start{height:100svh;min-height:600px;overflow:hidden;background:var(--navy)}
+.c-start .c-top{position:absolute;left:0;right:0;background:linear-gradient(rgba(14,18,38,.55),rgba(14,18,38,0));z-index:6}
+.c-scn{position:relative;flex:1;min-height:0;overflow:hidden;background:var(--navy)}
+/* 그림(4:3)은 높이에 맞추고 가운데 정렬 → 그림 속 빈 간판 위치에 글자를 얹는다 */
+.c-scn-art{position:absolute;top:0;bottom:-28px;left:50%;aspect-ratio:4/3;transform:translateX(-50%);background:center/100% 100% no-repeat;image-rendering:pixelated;container-type:inline-size}
+.c-sg-a{position:absolute;left:24.5%;width:51%;top:14.8%;height:5%;display:grid;place-items:center;font-family:"Silkscreen",monospace;font-weight:700;font-size:2.6cqw;color:#ffd56b;letter-spacing:.08em;text-shadow:1px 1px 0 #0d1530;white-space:nowrap}
+.c-sg-b{position:absolute;left:24.5%;width:51%;top:20.6%;height:13.2%;display:grid;place-items:center;font-family:"Silkscreen",monospace;font-weight:700;font-size:7cqw;line-height:1;color:#ffb347;text-shadow:.4cqw .4cqw 0 #7a3b1c;white-space:nowrap;padding-bottom:.6cqw}
+.c-scn-trav{position:absolute;left:7%;bottom:6px;height:46%;aspect-ratio:226/314;background:center bottom/contain no-repeat;image-rendering:pixelated}
+.c-st-sheet{position:relative;z-index:2;margin-top:-24px;padding:22px 20px calc(16px + env(safe-area-inset-bottom,0px));display:grid;gap:14px;background:var(--paper);border-top:var(--bd);border-radius:24px 24px 0 0}
+.c-st-sheet .c-display{font-size:27px}
+.c-st-sheet .c-lead{margin-top:-6px;font-size:15.5px}
+.c-st-sheet .c-btn{margin-top:4px}
+.c-ticket{justify-self:start;display:flex;align-items:center;gap:8px;max-width:100%;padding:6px 10px 6px 12px;border:var(--bd);border-radius:999px;background:#fff;font-size:13.5px;text-align:left;box-shadow:0 2px 0 var(--ink)}
+.c-ticket b{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.c-ticket .c-fic{margin:0}
+.c-ticket .c-chev svg{width:14px;height:14px}
+.c-st-about{justify-self:center;border:0;background:none;padding:6px 10px;font-size:14px;font-weight:600;color:var(--sub);text-decoration:underline;text-underline-offset:4px}
+.c-about h2{font-size:22px}
+.c-about .c-steps{margin:10px 0 14px;box-shadow:none}
+.c-shbtns.one{grid-template-columns:1fr}
+@media (max-height:700px){ .c-st-sheet{gap:10px;padding-top:18px} .c-st-sheet .c-display{font-size:24px} }
+.c-st-sheet{grid-template-columns:minmax(0,1fr)}
+.c-ticket b{flex:0 1 auto;min-width:0}
+.c-ticket>*{flex-shrink:0}.c-ticket>b{flex-shrink:1}
+.c-start{position:relative}

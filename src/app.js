@@ -315,21 +315,31 @@ const FLOW=[['🗓',{en:'Set your time',ko:'일정 정하기'},{en:'Tonight or t
   ['🗺',{en:'Get your course',ko:'코스 받기'},{en:'Stops, travel times and costs, all in one',ko:'장소·이동 시간·비용을 한 번에'}],
   ['🎁',{en:'Collect stamps',ko:'스탬프 모으기'},{en:'Visit places and unlock perks',ko:'방문하면 혜택이 열려요'}]];
 const evRow=(e,id,attr)=>`<button class="c-row-btn" ${attr}><span class="c-tile">${e?(e.real?'🎫':'🧪'):'✏️'}</span><span class="c-rt"><b>${e?esc(tx(e.name)):L('Another event','다른 행사')}${e&&!e.real?` <em class="c-fic">${L('Example','예시')}</em>`:''}</b><small>${e?esc(tx(e.sched)):L('I will set the time and place myself','시간과 장소를 직접 정할게요')}</small></span><span class="c-chev">${I.chev}</span></button>`;
+// 첫 화면: 앱 온보딩. 위는 포항에 막 도착한 픽셀 장면(간판에 WELCOME TO POHANG), 아래는 올라온 시트에 제목·시작 버튼
 function renderStart(){ rerender=renderStart; const e=EVENTS[S.event];
-  app.innerHTML=`<section class="cl">${topbar(false,'')}
-    <div class="c-body">
-      <div class="c-intro"><p class="c-eyebrow">${L('For event guests in Pohang','포항 행사 참가자를 위한')}</p>
-        <h1 class="c-display">${L('After the event,<br>where to in <em>Pohang</em>?','행사 끝나고,<br><em>포항</em> 어디 갈까요?')}</h1>
-        <p class="c-lead">${L('Tell us your free time and taste. We plan the course, travel times included.','남는 시간과 취향만 알려 주세요. 이동 시간까지 맞춘 코스를 짜 드려요.')}</p></div>
-      <div class="c-hero home" style="background-image:${url('bg_start')}" role="img" aria-label="${L('Pixel art of a traveler looking at the Pohang sea','포항 바다를 바라보는 여행자 픽셀 그림')}"><span class="c-trav" style="background-image:${url('c_back_view')}"></span></div>
-      ${e?`<div class="c-group"><p class="c-glabel">${L('My event','내 행사')}</p>${evRow(e,S.event,'id="ch"')}</div>`:''}
-      <div class="c-group"><p class="c-glabel">${L('How it works','이렇게 진행돼요')}</p>
-        <ol class="c-steps">${FLOW.map(([ic,t,d],i)=>`<li><span class="c-tile">${ic}</span><span class="c-rt"><b>${esc(tx(t))}</b><small>${esc(tx(d))}</small></span></li>`).join('')}</ol></div>
-      <p class="c-fine">${L(`Places come from <a href="${MAIN_SITE}" target="_blank" rel="noopener">What's Your Pohang Vibe?</a> and Kakao Map (checked Nov–Dec 2026). Travel times are estimates. Partner places, perks, rewards and the example conference are for this demo.`,`장소 정보는 <a href="${MAIN_SITE}" target="_blank" rel="noopener">What's Your Pohang Vibe?</a>와 카카오맵(2026년 11–12월 확인)을 바탕으로 했어요. 이동 시간은 추정치이며, 제휴 매장·혜택·리워드·예시 학술대회는 시연용입니다.`)}</p>
+  app.innerHTML=`<section class="cl c-start">${topbar(false,'')}
+    <div class="c-scn" aria-hidden="true">
+      <div class="c-scn-art" style="background-image:${url('bg_start')}"><span class="c-sg-a">✦ WELCOME TO ✦</span><span class="c-sg-b">POHANG</span></div>
+      <span class="c-scn-trav" style="background-image:${url('c_back_view')}"></span>
     </div>
-    <div class="c-cta"><button class="c-btn" id="go">${e?L('Get started','시작하기'):L('Choose my event','내 행사 고르기')}</button></div></section>`;
+    <div class="c-st-sheet">
+      ${e?`<button class="c-ticket" id="ch"><span>🎫</span><b>${esc(tx(e.name))}</b>${e.real?'':`<em class="c-fic">${L('Example','예시')}</em>`}<span class="c-chev">${I.chev}</span></button>`:''}
+      <h1 class="c-display">${L('After the event,<br>take a trip in <em>Pohang</em>','행사 끝나고,<br><em>포항</em> 여행 떠나볼까요?')}</h1>
+      <p class="c-lead">${L('Tonight or the day after, we plan a course that fits your free time.','오늘 저녁이든 다음 날이든, 남는 시간에 딱 맞는 코스를 짜 드려요.')}</p>
+      <button class="c-btn" id="go">${e?L('Start my trip','포항 여행 시작'):L('Choose my event','내 행사 고르기')}</button>
+      <button class="c-st-about" id="ab">${L('How it works · Sources','어떻게 진행되나요? · 정보 출처')}</button>
+    </div></section>`;
   $('go').onclick=()=>{SND.play('click');SND.startMusic();track('start',{event:S.event||'none'}); e?renderSetup(true):renderEvents();};
   if($('ch')) $('ch').onclick=()=>{SND.play('click');renderEvents();};
+  $('ab').onclick=()=>{ SND.play('open'); const ov=document.createElement('div'); ov.className='c-ov';
+    ov.innerHTML=`<div class="c-sheet c-about" role="dialog" aria-modal="true" aria-labelledby="abt"><div class="c-shbody">
+      <h2 id="abt">${L('How it works','이렇게 진행돼요')}</h2>
+      <ol class="c-steps">${FLOW.map(([ic,t,d])=>`<li><span class="c-tile">${ic}</span><span class="c-rt"><b>${esc(tx(t))}</b><small>${esc(tx(d))}</small></span></li>`).join('')}</ol>
+      <p class="c-fine">${L(`Places come from <a href="${MAIN_SITE}" target="_blank" rel="noopener">What's Your Pohang Vibe?</a> and Kakao Map (checked Nov–Dec 2026). Travel times are estimates. Partner places, perks, rewards and the example conference are for this demo.`,`장소 정보는 <a href="${MAIN_SITE}" target="_blank" rel="noopener">What's Your Pohang Vibe?</a>와 카카오맵(2026년 11–12월 확인)을 바탕으로 했어요. 이동 시간은 추정치이며, 제휴 매장·혜택·리워드·예시 학술대회는 시연용입니다.`)}</p></div>
+      <div class="c-shbtns one"><button class="c-btn" id="abx">${L('Got it','알겠어요')}</button></div></div>`;
+    const close=()=>{SND.play('back');ov.remove();document.body.classList.remove('c-lock');};
+    ov.onclick=ev=>{if(ev.target===ov)close()}; ov.querySelector('#abx').onclick=close;
+    document.body.appendChild(ov); document.body.classList.add('c-lock'); ov.querySelector('#abx').focus(); };
   window.scrollTo({top:0}); }
 function renderEvents(){ rerender=renderEvents;
   app.innerHTML=`<section class="cl">${topbar(true,'')}
@@ -412,7 +422,7 @@ function formRows(){ const eve=S.mode==='eve', o=PLACE_OPTS();
 function bindForm(after){
   app.querySelectorAll('.c-form select').forEach(el=>el.onchange=()=>{ const k=el.dataset.k; S[k]=(k==='from'||k==='until')?+el.value:el.value; if(S.until<=S.from+60) S.until=S.from+180; SND.play('pick'); track('adjust',{k}); after(); });
   app.querySelectorAll('[data-travel]').forEach(b=>b.onclick=()=>{ S.travel=b.dataset.travel; SND.play('pick'); track('adjust',{k:'travel'}); after(); }); }
-const topbar=(back,title)=>`<header class="c-top">${back?`<button class="c-ib" id="cbk" aria-label="${L('Back','뒤로')}">${I.back}</button>`:`<span class="c-logo"><i aria-hidden="true"></i>Pohang Vibe</span>`}<b class="c-ttl">${title}</b><span class="c-acts"><button type="button" class="c-txtbtn" data-act="lang">${LANG==='ko'?'EN':'한국어'}</button><button type="button" class="c-ib" data-act="snd" aria-label="${L('Sound','소리')}" aria-pressed="${sndIsOn()}">${sndIsOn()?I.sndOn:I.sndOff}</button></span></header>`;
+const topbar=(back,title)=>(document.body.classList.add('clean'),'')+`<header class="c-top">${back?`<button class="c-ib" id="cbk" aria-label="${L('Back','뒤로')}">${I.back}</button>`:`<span class="c-logo"><i aria-hidden="true"></i>Pohang Vibe</span>`}<b class="c-ttl">${title}</b><span class="c-acts"><button type="button" class="c-txtbtn" data-act="lang">${LANG==='ko'?'EN':'한국어'}</button><button type="button" class="c-ib" data-act="snd" aria-label="${L('Sound','소리')}" aria-pressed="${sndIsOn()}">${sndIsOn()?I.sndOn:I.sndOff}</button></span></header>`;
 app.addEventListener('click',ev=>{ const b=ev.target.closest('[data-act]'); if(!b) return;
   if(b.dataset.act==='lang') langBtn.click(); else { document.querySelector('.snd:not(.lang)').click(); b.innerHTML=sndIsOn()?I.sndOn:I.sndOff; b.setAttribute('aria-pressed',String(sndIsOn())); } });
 const evLine=()=>{ const e=EVENTS[S.event]; return e?`<p class="c-eyebrow">${esc(tx(e.name))}${e.real?'':` <em class="c-fic">${L('Example','예시')}</em>`}</p>`:''; };
