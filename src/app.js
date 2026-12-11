@@ -269,9 +269,15 @@ const TYPE6=[
  {id:'collector',emoji:'📸',art:'c_guide_excited',w:[.6,.2,.5,.3],pace:0,name:{en:'The Collector',ko:'추억 수집형'},short:{en:'photos & goods',ko:'사진·굿즈'},
   tag:{en:'You keep Pohang with photos, cozy spots and local goods.',ko:'사진과 감성 공간, 지역 굿즈로 포항을 오래 기억해요.'},why:{en:'spots for photos and keepsakes',ko:'사진과 기념품을 남길 곳'}}];
 // 스탬프 리워드: 매장 비용 부담 없이 운영 가능한 구성
-const TIERS=[[1,{en:'Pohang Vibe digital badge',ko:'포항바이브 디지털 배지'}],[3,{en:'Extra discount coupon at partner shops',ko:'제휴 매장 추가 할인 쿠폰'}],[5,{en:'Pohang explorer certificate + next-visit perks',ko:'포항 탐험 완료 인증서 + 재방문 혜택'}]];
+const TIERS=[[1,{en:'First explorer digital badge',ko:'첫 탐험 디지털 배지'}],[3,{en:'Extra discount at partner shops',ko:'제휴 매장 추가 할인 혜택'}],[5,{en:'Pohang explorer certificate & next-visit perks',ko:'포항 탐험 인증서 및 재방문 혜택'}]];
 const LOCK='<svg class="c-lock-ic" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="4.5" y="10.5" width="15" height="10" rx="2.5"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/><circle cx="12" cy="15.5" r="1.2" fill="currentColor"/></svg>';
 const tierList=n=>`<div class="c-card c-rwd">${TIERS.map(([k,w])=>`<div class="${n>=k?'on':'off'}"><div><b>${L(`${k} stamp${k>1?'s':''}`,`스탬프 ${k}개`)}</b><span>${esc(tx(w))}</span></div>${n>=k?`<em>${L('Unlocked','획득')}</em>`:`<i aria-label="${L('Locked','잠김')}">${LOCK}</i>`}</div>`).join('')}</div>`;
+// 예상 소비(1인, 대략): 교통비와 따로 보여 준다. 무료 명소는 0원
+const SPEND_ID={'r-yacht':30000,'r-photoism':5000,'r-oi':35000,'r-byeorim':40000,'r-maple':35000,'r-potrijou':35000,'yeonsan-spa':9000,'f-yeonggwang':40000,'f-mukdori':35000,'n-cocomaguro':40000,'n-jangryong':35000};
+const spendOf=v=>SPEND_ID[v.id]??(v.kind==='food'?((v.food||[]).includes('seafood')?25000:(v.food||[]).includes('meat')?20000:12000):v.kind==='cafe'?7000:v.kind==='bar'?20000:v.kind==='shop'?10000:v.kind==='exp'?30000:0);
+const hoursOf=v=>v.hours?tx(v.hours):(LANG==='ko'&&v.ko&&v.ko.hours)||(v.b?[v.b.hours,v.b.closed].filter(Boolean).join(' · '):'');
+const getUsed=()=>{ try{ return JSON.parse(localStorage.getItem('pvm-used')||'[]'); }catch(e){ return []; } };
+const setUsed=a=>{ try{ localStorage.setItem('pvm-used',JSON.stringify(a)); }catch(e){} };
 const typeOf=T=>TYPE6[T.type]||TYPE6[0];
 const isSpot=v=>v.kind==='sight'||v.kind==='shop'||v.kind==='exp'; // 코스에서 '명소' 칸을 차지하는 곳
 const TB={ // 유형별로 꼭 넣고 싶은 장소
@@ -317,19 +323,20 @@ function plan(o){ // o:{mode:'eve'|'day', date, start, end, from, until, travel,
   const maxS=Math.max(1,(eve?base:base-(slow?1:0)+(!slow&&hours>5.5?1:0))+typeOf(T).pace); // 재충전형은 하나 적게, 도시 탐험형은 하나 많게 // 저녁은 시간이 짧아 명소 수는 그대로, 다음 날만 속도에 따라 조절
   const wantX=eve?(T.drink?40:15):(T.food==='light'||!T.drink?10:0); // 술/카페 취향인데 빠지면 감점
   const needMeal=eve?o.from<=1230:(o.from<=780&&o.until>=840);
+  const maxP=maxS<=2?1:2; // 제휴 쇼핑·체험은 코스당 1~2곳까지 (관광지가 중심이 되게)
   let best=null;
   // meal: 1=점심(다음 날) 또는 저녁(오늘 저녁), 2=다음 날 저녁
   // 가지치기용 상한: 남은 칸을 가장 높은 점수로 채워도 지금 최고 코스를 못 넘으면 더 보지 않는다
   const top=k=>Math.max(0,...items.filter(v=>v.kind===k||(k==='x'&&(v.kind==='bar'||v.kind==='cafe'))).map(v=>vscore(v,T,o.mode,1440,d)));
   const mxS=Math.max(0,...items.filter(isSpot).map(v=>vscore(v,T,o.mode,1440,d)))+4, mxF=top('food'), mxX=top('x'), nMeals=dinnerToo?2:1;
-  const dfs=(prev,t,used,stops,sc,trav,wait,nS,meal,hasX)=>{
+  const dfs=(prev,t,used,stops,sc,trav,wait,nS,meal,hasX,nP)=>{
     const hasF=!!(meal&1);
     if(best&&sc+nS*4-trav*0.7+(maxS-nS)*mxS+(nMeals-((meal&1)+(meal>>1&1)))*mxF+(hasX?0:mxX)<best.score) return;
     if(stops.length){ const back=leg(prev,o.end,o.travel), end=t+back.min;
-      if(end<=tEnd){ const tot=sc+nS*4-(trav+back.min)*0.7-wait*0.3-Math.max(0,tEnd-end-(slow?90:45))*(eve?0.1:0.3)-(needMeal&&!hasF?80:0)-(dinnerToo&&!(meal&2)?40:0)-(hasX?0:wantX);
+      if(end<=tEnd){ const tot=sc+nS*4-(trav+back.min)*0.7-wait*0.3-Math.max(0,tEnd-end-(slow?90:45))*(eve?0.1:0.3)-(needMeal&&!hasF?80:0)-(dinnerToo&&!(meal&2)?40:0)-(hasX?0:wantX)-(stops.some(s=>V[s.id].kind==='sight')?0:120); // 관광지가 하나도 없으면 크게 감점
         if(!best||tot>best.score) best={stops:stops.slice(),back,end,score:tot}; } }
     for(const v of items){ if(used.has(v.id)) continue; const k=v.kind, x=k==='bar'||k==='cafe';
-      const spot=isSpot(v); if(spot&&nS>=maxS) continue; if(x&&hasX) continue; if(x&&needMeal&&!hasF) continue;
+      const spot=isSpot(v); if(spot&&nS>=maxS) continue; if(v.pspot&&nP>=maxP) continue; if(x&&hasX) continue; if(x&&needMeal&&!hasF) continue;
       const m=leg(prev,v.id,o.travel); let arr=t+m.min, w=0, bit=0;
       if(k==='food'){ if(eve){ if(hasF||arr>1290) continue; bit=1; }
         else if(arr>=660&&arr<=840&&!hasF&&/L/.test(v.meal)) bit=1;           // 다음 날 점심: 11:00~14:00 도착
@@ -339,9 +346,9 @@ function plan(o){ // o:{mode:'eve'|'day', date, start, end, from, until, travel,
       const lv=arr+stayOf(v,o);
       if(lv+leg(v.id,o.end,o.travel).min>tEnd) continue;
       used.add(v.id); stops.push({id:v.id,arr,lv,leg:m,dinner:bit===2});
-      dfs(v.id,lv,used,stops,sc+vscore(v,T,o.mode,arr,d),trav+m.min,wait+w,nS+(spot?1:0),meal|bit,hasX||x);
+      dfs(v.id,lv,used,stops,sc+vscore(v,T,o.mode,arr,d),trav+m.min,wait+w,nS+(spot?1:0),meal|bit,hasX||x,nP+(v.pspot?1:0));
       stops.pop(); used.delete(v.id); } };
-  dfs(o.start,o.from,new Set(),[],0,0,0,0,0,false);
+  dfs(o.start,o.from,new Set(),[],0,0,0,0,0,false,0);
   return best; }
 
 // 편집한 코스: 고른 순서대로 실제 이동시간·영업시간·머무는 시간을 다시 계산
@@ -439,12 +446,16 @@ function renderStart(){ rerender=renderStart; const e=EVENTS[S.event];
     </div>
     <div class="c-st-sheet">
       ${e?`<p class="c-ticket"><span>🎫</span><b>${esc(tx(e.name))}</b></p>`:''}
-      <h1 class="c-display">${L('After the event,<br>take a trip in <em>Pohang</em>','행사 끝나고,<br><em>포항</em> 여행 떠나볼까요?')}</h1>
-      <p class="c-lead">${L('A quick vibe test finds your travel type, then we build a course for your free time.','취향 테스트로 내 여행 유형을 찾고, 남는 시간에 딱 맞는 코스를 짜 드려요.')}</p>
-      <button class="c-btn" id="go">${e?L('Start my trip','포항 여행 시작'):L('Choose my event','내 행사 고르기')}</button>
+      <h1 class="c-display">${L('Your Event.<br>Your Vibe.<br>Your <em>Pohang.</em>','행사를 넘어,<br>나만의 <em>포항</em>을<br>발견하다')}</h1>
+      <p class="c-lead">${L('Discover your travel vibe, explore Pohang, and unlock exclusive local perks.','취향 테스트로 내 여행 유형을 찾고, 맞춤 코스와 참가자 전용 로컬 혜택을 만나 보세요.')}</p>
+      <button class="c-btn c-go" id="go"><span>${e?L('Find My Vibe','내 바이브 찾기'):L('Choose my event','내 행사 고르기')} ▶</span><small>${L('Vibe test · custom course','취향 테스트 · 맞춤 여행 코스')}</small></button>
+      <button class="c-btn sub c-go" id="gp"><span>🎟 ${L('Explore Local Perks','로컬 혜택 둘러보기')}</span><small>${L(`${PASS_IDS.length} perks for event guests · no test needed`,`행사 참가자 전용 혜택 ${PASS_IDS.length}곳 · 테스트 없이 바로`)}</small></button>
       <button class="c-st-about" id="ab">${L('How it works','어떻게 이용하나요?')}</button>
+      <button class="c-st-about c-admlink" id="adm">📊 ${L('For organizers: results dashboard','행사 주최자용 성과 대시보드')}</button>
     </div>${nav('home')}</section>`;
   $('go').onclick=()=>{SND.play('click');SND.startMusic();track('start',{event:S.event||'none'}); e?renderSetup(true):renderEvents();};
+  $('adm').onclick=openAdmin;
+  $('gp').onclick=()=>{ track('start_pass',{event:S.event||'none'}); goNav('pass'); };
   $('ab').onclick=()=>{ SND.play('open'); const ov=document.createElement('div'); ov.className='c-ov';
     ov.innerHTML=`<div class="c-sheet c-about" role="dialog" aria-modal="true" aria-labelledby="abt"><div class="c-shbody">
       <h2 id="abt">${L('How it works','이렇게 진행돼요')}</h2>
@@ -640,7 +651,7 @@ function renderCourse(fresh){ rerender=()=>renderCourse(false); if(fresh){ adjus
   try{history.replaceState(null,'',qs()+enc()); localStorage.setItem('pvm-last',enc());}catch(e){}
   const {r,switched}=currentRoute();
   const t=typeOf(S.T), eve=S.mode==='eve';
-  const fare=r?r.stops.reduce((a,s)=>a+s.leg.fare,0)+r.back.fare:0;
+  const fare=r?r.stops.reduce((a,s)=>a+s.leg.fare,0)+r.back.fare:0, spend=r?Math.round(r.stops.reduce((a,s)=>a+spendOf(V[s.id]),0)/1000)*1000:0;
   const heroArt=r?(r.stops.map(s=>V[s.id]).find(v=>v.kind==='sight'&&/^p_|yeongildae_hd/.test(v.art||''))||{}).art:null;
   const body=courseBody(r,switched);
   app.innerHTML=`<section class="cl has-nav">${topbar(true,eve?L('Tonight’s course','오늘 저녁 코스'):L('Day-after course','다음 날 코스'))}
@@ -650,7 +661,7 @@ function renderCourse(fresh){ rerender=()=>renderCourse(false); if(fresh){ adjus
         <div><p class="c-heyebrow">${L('My travel type','나의 여행 유형')}</p><h1>${esc(mtitle(S.T))} ${L('course','맞춤 코스')}</h1><p class="c-htag">${esc(tx(t.tag))}</p>
         <p class="c-hash">${chipsOf(S.T).map(c=>'#'+esc(c.replace(/\s+(.)/g,(m,ch)=>ch.toUpperCase()))).join(' ')}</p></div></div>
         <span class="c-badge">${dayLabel(S.date)} ${hm(S.from)}–${r?hm(r.end):hm(S.until)}</span></div>
-      ${r?`<div class="c-stats"><div><small>${L('Stops','방문')}</small><b>${r.stops.length}${L('','곳')}</b></div><div><small>${L('Total time','총 소요')}</small><b>${Math.round((r.end-S.from)/6)/10}${L('h','시간')}</b></div><div><small>${L('Travel cost','교통비')}</small><b>${won(fare)}</b></div></div>`:''}
+      ${r?`<div class="c-stats"><div><small>${L('Stops','방문')}</small><b>${r.stops.length}${L('','곳')}</b></div><div><small>${L('Total time','총 소요')}</small><b>${Math.round((r.end-S.from)/6)/10}${L('h','시간')}</b></div><div><small>${L('Transport','교통비')}</small><b>${won(fare)}</b></div><div><small>${L('Spending','예상 소비')}</small><b>${L('~','약 ')}${won(spend)}</b></div></div><p class="c-statnote">${L('Spending is a rough per-person estimate for food, drinks, shops and experiences. Transport is shown separately.','예상 소비는 식사·음료·쇼핑·체험의 1인 기준 대략적인 금액이에요. 교통비는 따로 계산했어요.')}</p>`:''}
       ${r&&!editing&&!S.custom?`<div class="c-card c-points"><p class="c-glabel">${L('Why this course fits you','나에게 맞춘 포인트')}</p><ul>${pointsOf(r).map(([ic,t])=>`<li><span>${ic}</span><p>${t}</p></li>`).join('')}</ul></div>`:''}
       ${r?`<div class="c-edbar"><b>${editing?L('Editing my course','코스 편집 중'):S.custom?L('My custom journey','나만의 코스'):L('Recommended course','추천 코스')}</b>${editing?'':`<button class="c-mini sub" id="ed">✏️ ${L('Edit course','코스 편집')}</button>`}</div>`:''}
       ${body}
@@ -774,10 +785,10 @@ function renderHome(){ if(!S.T) return renderStart(); rerender=renderHome; const
         <button class="c-card c-hl" data-nav="pass"><span class="c-tile">🎟</span><span class="c-rt"><b>Vibe Pass</b><small>${L(`${PASS_IDS.length} local perks for event guests`,`행사 참가자 전용 로컬 혜택 ${PASS_IDS.length}곳`)}</small></span><span class="c-chev" aria-hidden="true">${I.chev}</span></button>
         <button class="c-card c-hl" data-nav="passport"><span class="c-tile">📮</span><span class="c-rt"><b>${L('Passport','패스포트')}</b><small>${L('Stamps and rewards','방문 스탬프와 리워드')}</small></span><span class="c-chev" aria-hidden="true">${I.chev}</span></button>
       </div>
-      <div class="c-links"><button id="re">${L('Retake the test','취향 다시 테스트')}</button><button id="ag">${L('Start over','처음으로')}</button></div>
+      <div class="c-links"><button id="re">${L('Retake the test','취향 다시 테스트')}</button><button id="ag">${L('Start over','처음으로')}</button><button id="adm">📊 ${L('Organizer dashboard','주최자 대시보드')}</button></div>
     </div>${nav('home')}</section>`;
   $('re').onclick=()=>{ SND.play('click'); ans={}; S.custom=null; renderQ(0); };
-  $('ag').onclick=startOver; }
+  $('ag').onclick=startOver; $('adm').onclick=openAdmin; }
 
 // ---------- Vibe Pass: 행사 참가자 전용 전체 제휴 혜택 ----------
 let passCat='all', passFit=false;
@@ -799,10 +810,10 @@ function renderPass(){ rerender=renderPass; const T=S.T, cps=getCoupons(), e=EVE
   let list=PASS_IDS.map(id=>V[id]).filter(v=>passCat==='all'||catOf(v)===passCat).map(v=>({v,f:fits(v),d:hv(ptOf(evVenue()),v)}));
   if(T&&passFit) list=list.filter(x=>x.f);
   list.sort((a,b)=>(b.f-a.f)||a.d-b.d); // 취향에 맞는 곳을 먼저, 그다음 가까운 순
-  const card=({v,f})=>{ const id=v.id, got=cps.includes(id);
+  const used=getUsed(); const card=({v,f})=>{ const id=v.id, got=cps.includes(id);
     return `<li class="c-pcard"><button class="c-pmain" data-p="${id}">${thumb(v)}
-      <span class="c-tx"><small>${CL[catOf(v)]} · ${L('from the venue','행사장에서')} ${distTxt(id)}</small><b>${esc(vname(id))}</b><small class="c-menu">${esc(vmenu(id))}</small><em class="c-perk">${esc(tx(perkOf(id)))}</em>${f?`<i class="c-fit">${typeOf(T).emoji} ${L('Fits my type','내 유형 추천')}</i>`:''}</span></button>
-      <div class="c-pacts"><button class="c-mini${got?' on':''}" data-cp="${id}">${got?L('View coupon','쿠폰 보기'):L('Get coupon','쿠폰 받기')}</button>${T?(inC.has(id)?`<span class="c-mini ghost">✓ ${L('In my course','코스에 있음')}</span>`:`<button class="c-mini sub" data-add="${id}">+ ${L('Add to course','코스에 추가')}</button>`):''}</div></li>`; };
+      <span class="c-tx"><small>${CL[catOf(v)]} · ${L('from the venue','행사장에서')} ${distTxt(id)}</small><b>${esc(vname(id))}</b><small class="c-menu">${esc(vmenu(id))}</small>${hoursOf(v)?`<small class="c-hrs">🕒 ${esc(hoursOf(v))}</small>`:''}<em class="c-perk">${esc(tx(perkOf(id)))}</em>${f?`<i class="c-fit">${typeOf(T).emoji} ${L('Fits my type','내 유형 추천')}</i>`:''}</span></button>
+      <div class="c-pacts"><button class="c-mini${got?' on':''}" data-cp="${id}">${used.includes(id)?L('Used','사용 완료'):got?L('View coupon','쿠폰 보기'):L('Get coupon','쿠폰 받기')}</button>${T?(inC.has(id)?`<span class="c-mini ghost">✓ ${L('In my course','코스에 있음')}</span>`:`<button class="c-mini sub" data-add="${id}">+ ${L('Add to course','코스에 추가')}</button>`):''}</div></li>`; };
   app.innerHTML=`<section class="cl has-nav">${topbar(false,'')}
     <div class="c-body">
       <div class="c-passhero"><p class="c-px">POHANG VIBE · MICE EDITION</p><h1>VIBE PASS</h1><p>${L('Local perks just for event guests','행사 참가자만을 위한 포항 로컬 혜택')}</p>
@@ -826,14 +837,19 @@ function openCoupon(id){ const v=V[id], a=getCoupons(), isNew=!a.includes(id), e
   SND.play(isNew?'result':'open');
   const code='PV-'+(S.event||'GUEST').slice(0,4).toUpperCase()+'-'+(1000+[...id].reduce((h,c)=>(h*31+c.charCodeAt(0))%9000,7));
   const ov=document.createElement('div'); ov.className='c-ov';
-  const draw=()=>{ const st=getStamps().includes(id);
+  const draw=()=>{ const st=getStamps().includes(id), used=getUsed().includes(id);
     ov.innerHTML=`<div class="c-sheet c-coupon" role="dialog" aria-modal="true" aria-labelledby="cpt"><div class="c-shbody">
+      <button class="c-ib c-cpclose" id="cpx" aria-label="${L('Close','닫기')}">${I.x}</button>
       <p class="c-eyebrow">VIBE PASS · ${CATL()[catOf(v)]}</p><h2 id="cpt">${esc(vname(id))}</h2>
-      <div class="c-cpbox"><b>${esc(tx(perkOf(id)))}</b><span class="c-cpcode">${code}</span><small>${L('Demo coupon for the hackathon. Not valid at the shop yet.','해커톤 시연용 쿠폰이에요. 아직 매장에서 사용할 수 없어요.')}${e?`<br>${L('Valid until','사용 기한')} ${dayLabel(e.nextday.date)}`:''}</small></div></div>
-      <div class="c-shbtns"><button class="c-btn sub" id="cpx">${L('Close','닫기')}</button><button class="c-btn" id="cps"${st?' disabled':''}>${st?'✓ '+L('Stamped','스탬프 받음'):L('I visited · get stamp','방문 인증 · 스탬프')}</button></div></div>`;
+      <div class="c-cpbox${used?' used':''}"><b>${esc(tx(perkOf(id)))}</b><span class="c-cpcode">${used?L('USED','사용 완료'):code}</span><small>${L('Demo coupon for the hackathon. Not valid at the shop yet.','해커톤 시연용 쿠폰이에요. 아직 매장에서 사용할 수 없어요.')}</small></div>
+      <ul class="c-terms"><li>${L('One use per event guest','행사 참가자 1인 1회 사용')}</li><li>${L('Cannot be combined with other discounts','다른 할인과 중복 사용 불가')}</li>${e?`<li>${L('Valid until','사용 기한')} ${dayLabel(e.nextday.date)} · ${esc(tx(e.name))}</li>`:''}<li>${L('Show this screen before paying; staff confirm it','결제 전에 이 화면을 보여 주면 직원이 확인해요')}</li></ul>
+      <div class="c-verify"><div class="${st?'on':''}"><b>${st?'✓ ':''}${L('Visit check','방문 인증')}</b><small>${L('Scan the QR at the shop','매장 QR을 찍으면 스탬프')}</small></div><div class="${used?'on':''}"><b>${used?'✓ ':''}${L('Purchase check','구매 인증')}</b><small>${L('Staff confirm the coupon','직원이 쿠폰 사용을 확인')}</small></div></div></div>
+      <div class="c-shbtns"><button class="c-btn sub" id="cps"${st?' disabled':''}>${st?'✓ '+L('Stamped','스탬프 받음'):L('Get stamp','방문 스탬프')}</button><button class="c-btn" id="cpu"${used?' disabled':''}>${used?'✓ '+L('Used','사용 완료'):L('Use coupon','쿠폰 사용하기')}</button></div></div>`;
     ov.querySelector('#cpx').onclick=close;
-    ov.querySelector('#cps').onclick=()=>{ const s2=getStamps(); if(!s2.includes(id)) s2.push(id); setStamps(s2); SND.play('stamp');
-      track('stamp',{item_id:id,from:'pass',fit:fits(v),event:S.event||'none'}); draw(); }; };
+    const stamp=from=>{ const s2=getStamps(); if(!s2.includes(id)){ s2.push(id); setStamps(s2); track('stamp',{item_id:id,from,fit:fits(v),event:S.event||'none'}); } };
+    ov.querySelector('#cps').onclick=()=>{ stamp('pass'); SND.play('stamp'); draw(); };
+    ov.querySelector('#cpu').onclick=()=>{ if(!confirm(L('Demo: has the staff confirmed? A used coupon cannot be used again.','시연: 직원이 확인했나요? 사용 처리한 쿠폰은 다시 쓸 수 없어요.'))) return;
+      const u=getUsed(); if(!u.includes(id)){ u.push(id); setUsed(u); track('coupon_use',{item_id:id,cat:catOf(v),event:S.event||'none'}); } stamp('purchase'); SND.play('stamp'); draw(); }; };
   const close=()=>{ SND.play('back'); ov.remove(); document.body.classList.remove('c-lock'); document.removeEventListener('keydown',key); rerender(); }, key=ev=>{ if(ev.key==='Escape') close(); };
   draw(); ov.onclick=ev=>{ if(ev.target===ov) close(); }; document.addEventListener('keydown',key);
   document.body.appendChild(ov); document.body.classList.add('c-lock'); ov.querySelector('#cpx').focus(); }
@@ -849,9 +865,9 @@ function renderPassport(){ rerender=renderPassport; const got=getStamps(), ids=S
         <div><b>${L('Character skins','캐릭터 스킨')} <small>${Math.min(got.length,SKINS.length)}/${SKINS.length}</small></b><p>${SKINS.map((s,i)=>`<em class="${i<got.length?'on':''}" title="${esc(tx(s.n))}">${i<got.length?s.e:'·'}</em>`).join('')}</p></div></div>
       <h2 class="c-h2">${L('Course missions','추천 미션')}${ids.length?`<small>${done}/${ids.length}</small>`:''}</h2>
       ${ids.length?`<div class="c-stamps">${ids.map(tile).join('')}</div>`:`<p class="c-empty">${L('Take the vibe test to get missions.','취향 테스트를 하면 추천 미션이 생겨요.')}</p>`}
-      <h2 class="c-h2">${L('Free visits','자유 방문')}${free.length?`<small>${free.length}</small>`:''}</h2>
+      <h2 class="c-h2">${L('Stamps from outside my course','코스 밖에서 모은 스탬프')}${free.length?`<small>${L(`${free.length} place${free.length>1?'s':''}`,`${free.length}곳`)}</small>`:''}</h2>
+      <p class="c-lead c-freehint">${free.length?L('Stamps from an earlier course or other Vibe Pass places. They all count toward your rewards.','이전 코스나 다른 Vibe Pass 가맹점에서 받은 스탬프예요. 모두 리워드에 합산돼요.'):L('Not in your course? Scan the QR at any Vibe Pass place and the stamp still counts toward your rewards.','코스에 없는 곳이어도 Vibe Pass 가맹점에서 QR을 찍으면 스탬프가 리워드에 합산돼요.')}</p>
       ${free.length?`<div class="c-stamps">${free.map(tile).join('')}</div>`:''}
-      <p class="c-lead">${L('Scan the QR at any Vibe Pass place to collect a stamp, even if it is not in your course.','코스에 없는 곳이어도 Vibe Pass 가맹점에서 QR을 찍으면 스탬프가 쌓여요.')}</p>
       <button class="c-btn sub" data-nav="pass">${L('Browse Vibe Pass places','Vibe Pass 가맹점 보기')}</button>
       <h2 class="c-h2">${L('Stamp rewards','스탬프 리워드')}</h2>
       ${tierList(got.length)}
@@ -899,8 +915,83 @@ function openPlace(id){ const v=V[id], b=v.b||{}, ko=LANG==='ko'; SND.play('open
   document.body.appendChild(ov); document.body.classList.add('c-lock'); ov.querySelector('.c-close').focus();
   if(isPartner(id)) ov.querySelector('#mcp').onclick=()=>{ close(); openCoupon(id); }; }
 
+// ---------- QR 코드 (바이트 모드 · 오류정정 L · 버전 1~6, 외부 라이브러리 없이) ----------
+const QR=(()=>{ const EC=[0,7,10,15,20,26,18], BLK=[0,1,1,1,1,1,2], CAP=[0,19,34,55,80,108,136], AL=[0,0,18,22,26,30,34];
+  const mul=(x,y)=>{ let z=0; for(let i=7;i>=0;i--){ z=(z<<1)^((z>>>7)*0x11D); z^=((y>>>i)&1)*x; } return z&255; };
+  const div=n=>{ const r=new Array(n).fill(0); r[n-1]=1; let root=1; for(let i=0;i<n;i++){ for(let j=0;j<n;j++){ r[j]=mul(r[j],root); if(j+1<n) r[j]^=r[j+1]; } root=mul(root,2); } return r; };
+  const rem=(data,d)=>{ const r=new Array(d.length).fill(0); for(const b of data){ const f=b^r.shift(); r.push(0); d.forEach((c,i)=>r[i]^=mul(c,f)); } return r; };
+  return text=>{ const bytes=[...new TextEncoder().encode(text)]; let v=1; while(v<=6&&bytes.length+2>CAP[v]) v++; if(v>6) return null;
+    const bits=[]; const put=(val,n)=>{ for(let i=n-1;i>=0;i--) bits.push((val>>>i)&1); };
+    put(4,4); put(bytes.length,8); bytes.forEach(b=>put(b,8)); const capBits=CAP[v]*8; put(0,Math.min(4,capBits-bits.length)); while(bits.length%8) bits.push(0);
+    const data=[]; for(let i=0;i<bits.length;i+=8) data.push(parseInt(bits.slice(i,i+8).join(''),2)); for(let p=0;data.length<CAP[v];p++) data.push(p%2?0x11:0xEC);
+    const nb=BLK[v], bl=CAP[v]/nb, dv=div(EC[v]), blocks=[]; for(let i=0;i<nb;i++){ const d=data.slice(i*bl,(i+1)*bl); blocks.push([d,rem(d,dv)]); }
+    const cw=[]; for(let i=0;i<bl;i++) blocks.forEach(b=>cw.push(b[0][i])); for(let i=0;i<EC[v];i++) blocks.forEach(b=>cw.push(b[1][i]));
+    const n=v*4+17, M=[...Array(n)].map(()=>new Array(n).fill(0)), F=[...Array(n)].map(()=>new Array(n).fill(false));
+    const set=(x,y,d)=>{ M[y][x]=d?1:0; F[y][x]=true; };
+    const finder=(cx,cy)=>{ for(let dy=-4;dy<=4;dy++) for(let dx=-4;dx<=4;dx++){ const x=cx+dx,y=cy+dy; if(x<0||y<0||x>=n||y>=n) continue; const d=Math.max(Math.abs(dx),Math.abs(dy)); set(x,y,d!==2&&d!==4); } };
+    for(let i=0;i<n;i++){ set(6,i,i%2===0); set(i,6,i%2===0); }
+    finder(3,3); finder(n-4,3); finder(3,n-4);
+    if(v>1){ const a=AL[v]; for(const [cx,cy] of [[a,a],[6,a],[a,6]]){ if(cx===6&&cy===6) continue; if(cx===6||cy===6) continue; for(let dy=-2;dy<=2;dy++) for(let dx=-2;dx<=2;dx++) set(cx+dx,cy+dy,Math.max(Math.abs(dx),Math.abs(dy))!==1); } }
+    const fmt=mask=>{ const dd=(1<<3)|mask; let r=dd; for(let i=0;i<10;i++) r=(r<<1)^((r>>>9)*0x537); const b=((dd<<10)|r)^0x5412, g=i=>(b>>>i)&1;
+      for(let i=0;i<=5;i++) set(8,i,g(i)); set(8,7,g(6)); set(8,8,g(7)); set(7,8,g(8)); for(let i=9;i<15;i++) set(14-i,8,g(i));
+      for(let i=0;i<8;i++) set(n-1-i,8,g(i)); for(let i=8;i<15;i++) set(8,n-15+i,g(i)); set(8,n-8,1); };
+    fmt(0);
+    let k=0; const all=cw.flatMap(c=>[7,6,5,4,3,2,1,0].map(i=>(c>>>i)&1));
+    for(let right=n-1;right>=1;right-=2){ if(right===6) right=5; for(let vert=0;vert<n;vert++) for(let j=0;j<2;j++){ const x=right-j, up=((right+1)&2)===0, y=up?n-1-vert:vert;
+      if(!F[y][x]){ M[y][x]=k<all.length?all[k]:0; k++; } } }
+    for(let y=0;y<n;y++) for(let x=0;x<n;x++) if(!F[y][x]&&(x+y)%2===0) M[y][x]^=1;
+    return M; }; })();
+const qrSvg=(text,px=4)=>{ const M=QR(text); if(!M) return ''; const n=M.length, q=4, s=n+q*2; let d='';
+  M.forEach((row,y)=>row.forEach((c,x)=>{ if(c) d+=`M${x+q} ${y+q}h1v1h-1z`; }));
+  return `<svg class="c-qr" viewBox="0 0 ${s} ${s}" width="${s*px}" height="${s*px}" shape-rendering="crispEdges" role="img" aria-label="QR"><rect width="${s}" height="${s}" fill="#fff"/><path d="${d}" fill="#1c2340"/></svg>`; };
+
+// ---------- 주최자용 대시보드 (B2B 시연, 수치는 모두 가상) ----------
+const BASE_URL='https://pohangvibe.github.io/mice/';
+const DEMO={hackathon:{guests:500,test:380,course:342,visitors:214,visits:620,coupons:184,spend:4600000,nextday:82,eve:296,cat:{cafe:58,food:76,shop:22,exp:28},types:[17,19,13,18,20,13],top:['f-mukdori','n-italybrew','r-photoism','n-heyan','r-yacht']},
+  conference:{guests:1200,test:840,course:770,visitors:452,visits:1310,coupons:395,spend:9800000,nextday:236,eve:604,cat:{cafe:131,food:164,shop:47,exp:53},types:[15,18,21,16,17,13],top:['f-mukdori','n-hewa','n-frank','r-thanks','f-hwanyeo']}};
+let admEv='hackathon';
+function renderAdmin(){ rerender=renderAdmin; const e=EVENTS[admEv], D=DEMO[admEv], ko=LANG==='ko', num=x=>x.toLocaleString(ko?'ko-KR':'en-US');
+  const pct=x=>Math.round(x*100)+'%', man=ko?`${Math.round(D.spend/10000).toLocaleString('ko-KR')}만원`:`₩${(D.spend/1e6).toFixed(1)}M`;
+  const kpi=[[L('Event guests','행사 참가자'),num(D.guests)+L('','명')],[L('Vibe test rate','취향 테스트 참여율'),pct(D.test/D.guests)],[L('Local visit check-ins','지역 방문 인증'),num(D.visits)+L('','건')],
+    [L('Coupons used','쿠폰 사용'),num(D.coupons)+L('','건')],[L('Linked local spending','확인된 연계 소비액'),man],[L('Stayed the next day','다음 날 관광 선택'),num(D.nextday)+L('','명')]];
+  const funnel=[[L('Opened the event QR','행사 QR 접속'),D.guests],[L('Finished the vibe test','취향 테스트 완료'),D.test],[L('Made a course','코스 생성'),D.course],[L('Checked in at a place','방문 인증'),D.visitors],[L('Used a coupon','쿠폰 사용'),D.coupons]];
+  const CL=CATL(), mxC=Math.max(...Object.values(D.cat)), drafts=(()=>{ try{ return JSON.parse(localStorage.getItem('pvm-drafts')||'[]'); }catch(x){ return []; } })();
+  const url=BASE_URL+'?event='+admEv;
+  app.innerHTML=`<section class="cl c-adm">${topbar(true,L('Dashboard','대시보드'))}
+    <div class="c-body">
+      <div class="c-admhero"><p class="c-px">POHANG VIBE BUSINESS</p><h1>${L('MICE tourism results','MICE 관광 성과 분석')}</h1>
+        <div class="c-chips c-admev">${Object.keys(DEMO).map(k=>`<button class="${k===admEv?'on':''}" data-ev="${k}">${esc(tx(EVENTS[k].name))}</button>`).join('')}</div>
+        <p class="c-demo">${L('All numbers are made-up demo data for the dashboard prototype.','모든 수치는 관리자 페이지 시연을 위한 가상 데이터예요.')}</p></div>
+      <div class="c-kpis">${kpi.map(([k,v])=>`<div class="c-card"><small>${k}</small><b>${v}</b></div>`).join('')}</div>
+      <h2 class="c-h2">${L('Guest journey','참가자 이용 흐름')}</h2>
+      <div class="c-card c-funnel">${funnel.map(([k,v])=>`<div><span>${k}</span><i><b style="width:${v/D.guests*100}%"></b></i><em>${num(v)}</em></div>`).join('')}
+        <p>${L(`Evening ${num(D.eve)} · next day ${num(D.nextday)} guests chose a course`,`당일 저녁 ${num(D.eve)}명 · 다음 날 ${num(D.nextday)}명이 코스를 선택했어요`)}</p></div>
+      <h2 class="c-h2">${L('Coupon use by category','상권별 쿠폰 사용 현황')}</h2>
+      <div class="c-card c-bars">${Object.entries(D.cat).map(([k,v])=>`<div><i><b style="height:${v/mxC*100}%"><em>${v}</em></b></i><span>${CL[k]}</span></div>`).join('')}</div>
+      <h2 class="c-h2">${L('Guest travel types','참가자 여행 유형')}</h2>
+      <div class="c-card c-scores">${TYPE6.map((t,i)=>`<div class="c-sc"><span>${t.emoji} ${esc(ko?t.name.ko:t.name.en)}</span><i><b style="width:${D.types[i]/25*100}%"></b></i><em>${D.types[i]}%</em></div>`).join('')}</div>
+      <h2 class="c-h2">${L('Top partner places','인기 제휴 매장')}</h2>
+      <ol class="c-card c-rank">${D.top.map((id,i)=>`<li><b>${i+1}</b><span>${esc(vname(id))}<small>${CL[catOf(V[id])]}</small></span><em>${num(Math.round(D.coupons*[.16,.12,.1,.08,.07][i]))}${L(' uses','건')}</em></li>`).join('')}</ol>
+      <h2 class="c-h2">${L('Event QR','행사 전용 QR')}</h2>
+      <div class="c-card c-qrbox">${qrSvg(url,3)}<div><b>${esc(tx(e.name))}</b><small>${esc(tx(e.sched))}</small><code>${esc(url)}</code><p>${L('Guests who scan this get the event schedule, venue and hotel filled in automatically.','참가자가 찍으면 행사 일정·행사장·숙소가 자동으로 입력돼요.')}</p><button class="c-mini sub" id="cpu">${L('Copy link','링크 복사')}</button></div></div>
+      <h2 class="c-h2">${L('Register a new event','새 행사 등록')}</h2>
+      <form class="c-card c-form c-admform" id="nf">
+        <label>${L('Event name','행사명')}<input id="nfn" required maxlength="40" placeholder="${L('e.g. Pohang Battery Forum','예: 포항 배터리 포럼')}"></label>
+        <label>${L('Last day and end time','마지막 날 · 종료 시각')}<input id="nfd" type="datetime-local" required></label>
+        <label>${L('Venue','행사장')}<select id="nfv">${['stay','poscointl','lahan'].filter(k=>PTS[k]).map(k=>`<option value="${k}">${esc(tx(PTS[k].name||{en:k,ko:k}))}</option>`).join('')}</select></label>
+        <button class="c-btn" type="submit">${L('Request event QR','행사 QR 발급 요청')}</button>
+        <p class="c-note">${L('Demo: requests are saved on this device only. In service, the QR is issued once the operations team approves.','시연용: 이 기기에만 저장돼요. 실제 서비스에서는 운영팀 승인 후 전용 QR이 발급돼요.')}</p></form>
+      ${drafts.length?`<ul class="c-card c-list">${drafts.map(d=>`<li><b>${esc(d.n)}</b><span>${esc(d.d.replace('T',' '))}</span><em>${L('Under review','검토 중')}</em></li>`).join('')}</ul>`:''}
+    </div></section>`;
+  $('cbk').onclick=()=>{ SND.play('back'); history.replaceState(null,'',location.pathname+location.search.replace(/[?&]view=admin/,'').replace(/^&/,'?')); S.T?renderHome():renderStart(); };
+  app.querySelectorAll('[data-ev]').forEach(b=>b.onclick=()=>{ admEv=b.dataset.ev; SND.play('click'); renderAdmin(); });
+  $('cpu').onclick=()=>{ navigator.clipboard&&navigator.clipboard.writeText(url).then(()=>{ $('cpu').textContent='✓ '+L('Copied','복사됨'); }); };
+  $('nf').onsubmit=ev=>{ ev.preventDefault(); const n=$('nfn').value.trim(), d=$('nfd').value; if(!n||!d) return; drafts.unshift({n,d,v:$('nfv').value}); try{ localStorage.setItem('pvm-drafts',JSON.stringify(drafts.slice(0,5))); }catch(x){} SND.play('result'); track('admin_event_request',{}); renderAdmin(); };
+  window.scrollTo({top:0}); }
+const openAdmin=()=>{ SND.play('click'); track('admin_open',{}); try{ history.replaceState(null,'',location.pathname+(location.search.includes('view=admin')?location.search:(location.search?location.search+'&':'?')+'view=admin')); }catch(x){} renderAdmin(); };
+
 // ---------- 시작 ----------
 const s0=dec(location.hash); let s1=null; if(!s0){ try{ s1=dec(localStorage.getItem('pvm-last')||''); }catch(e){} }
-if(s0){ Object.assign(S,s0); renderCourse(true); } else if(s1){ Object.assign(S,s1); renderHome(); } else renderStart();
-window.__pvm={plan,S,V,VENUES,EVENTS,PTS,presets,leg,vscore,QS,calcType,TYPE6,typeBonus,pointsOf,currentRoute};
+if(/[?&]view=admin/.test(location.search)) renderAdmin(); else if(s0){ Object.assign(S,s0); renderCourse(true); } else if(s1){ Object.assign(S,s1); renderHome(); } else renderStart();
+window.__pvm={plan,S,V,VENUES,EVENTS,PTS,presets,leg,vscore,QS,calcType,TYPE6,typeBonus,pointsOf,currentRoute,QR,qrSvg};
 })();

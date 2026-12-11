@@ -411,3 +411,68 @@ body.clean .game{max-width:480px;margin:0 auto;padding:0;border:0;min-height:100
 .c-rwd em{flex:none;font-style:normal;font-size:14px;font-weight:800;color:var(--ink);background:var(--sun);border-radius:10px;padding:8px 10px}
 .c-rwd i{flex:none;display:grid;place-items:center;width:44px;color:#9aa0b4}
 .c-rwd .off b,.c-rwd .off span{color:#a3a8b8}
+.c-freehint{margin:-6px 0 2px;font-size:14px}
+.c-go{display:grid;place-items:center;gap:1px;height:auto!important;min-height:60px;padding:9px 14px}
+.c-go span{font-size:17px;font-weight:800;letter-spacing:.01em}
+.c-go small{font-size:12.5px;font-weight:600;opacity:.75}
+.c-st-sheet .c-go+.c-go{margin-top:10px}
+.c-stats{grid-template-columns:repeat(4,1fr)}
+.c-stats small{font-size:12px}
+.c-stats b{font-size:15.5px;letter-spacing:-.02em}
+.c-statnote{margin:-6px 4px 0;font-size:12px;line-height:1.45;color:var(--ter)}
+.c-hrs{font-size:12.5px!important;color:var(--ter)!important}
+.c-coupon .c-shbody{position:relative}
+.c-cpclose{position:absolute;top:14px;right:16px;width:36px;height:36px;border:var(--bd);border-radius:12px;background:#fff;color:var(--ink)}
+.c-cpbox.used{opacity:.55;filter:grayscale(1)}
+.c-terms{margin:14px 0 0;padding:0 0 0 18px;display:grid;gap:4px;font-size:13px;line-height:1.5;color:var(--sub)}
+.c-verify{margin-top:14px;display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.c-verify div{display:grid;gap:2px;padding:10px 12px;border:2px solid var(--line);border-radius:12px;background:var(--card2)}
+.c-verify div.on{border-color:var(--ink);background:var(--sun-soft)}
+.c-verify b{font-size:14px;font-weight:800}
+.c-verify small{font-size:12px;color:var(--sub);line-height:1.4}
+/* ---------- 주최자 대시보드 ---------- */
+.c-admlink{margin-top:2px;font-size:13px!important;color:var(--sky)!important}
+.c-admhero{display:grid;gap:8px;padding:20px 18px;border-radius:var(--r);background:#1c2340;color:#fff;border:var(--bd);box-shadow:var(--lift)}
+.c-admhero .c-px{margin:0;font-family:var(--px);font-size:11px;letter-spacing:.12em;color:var(--sun)}
+.c-admhero h1{margin:0;font-size:24px;font-weight:800;letter-spacing:-.03em}
+.c-admhero .c-demo{margin:2px 0 0;font-size:12px;color:rgba(255,255,255,.7)}
+.c-admev{display:flex;flex-wrap:wrap;gap:6px}
+.c-admev button{font:inherit;font-size:12.5px;font-weight:700;padding:6px 10px;border-radius:999px;border:1.5px solid rgba(255,255,255,.4);background:transparent;color:#fff;cursor:pointer}
+.c-admev button.on{background:var(--sun);border-color:var(--sun);color:#1c2340}
+.c-kpis{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.c-kpis .c-card{display:grid;gap:4px;padding:14px}
+.c-kpis small{font-size:12.5px;color:var(--sub)}
+.c-kpis b{font-size:22px;font-weight:800;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.c-funnel{display:grid;gap:9px;padding:14px 16px}
+.c-funnel div{display:grid;grid-template-columns:108px 1fr 40px;align-items:center;gap:8px;font-size:13px;color:var(--sub)}
+.c-funnel i{height:12px;border:2px solid var(--ink);border-radius:7px;background:var(--card2);overflow:hidden}
+.c-funnel i b{display:block;height:100%;background:var(--sky)}
+.c-funnel em{font-style:normal;font-weight:800;color:var(--ink);text-align:right;font-variant-numeric:tabular-nums}
+.c-funnel p{margin:4px 0 0;font-size:12.5px;color:var(--ter)}
+.c-bars{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;padding:16px 14px 12px;align-items:end}
+.c-bars div{display:grid;justify-items:center;gap:6px}
+.c-bars i{display:flex;align-items:flex-end;width:100%;max-width:46px;height:120px}
+.c-bars i b{position:relative;width:100%;background:var(--sun);border:2px solid var(--ink);border-radius:8px 8px 3px 3px}
+.c-bars em{position:absolute;top:-21px;left:0;right:0;text-align:center;font-style:normal;font-size:13px;font-weight:800}
+.c-bars span{font-size:13px;font-weight:700;color:var(--sub)}
+.c-rank{margin:0;padding:4px 16px;list-style:none}
+.c-rank li{display:flex;align-items:center;gap:12px;padding:11px 0}
+.c-rank li+li{border-top:1.5px dashed var(--line)}
+.c-rank li>b{width:24px;height:24px;display:grid;place-items:center;border-radius:7px;background:var(--sun-soft);font-size:13px}
+.c-rank span{flex:1;display:grid;font-weight:700;font-size:14.5px}
+.c-rank small{font-weight:500;font-size:12px;color:var(--ter)}
+.c-rank em{font-style:normal;font-weight:800;font-size:14px}
+.c-qrbox{display:grid;grid-template-columns:auto 1fr;gap:14px;align-items:start;padding:14px}
+.c-qr{width:120px;height:120px;border:2px solid var(--ink);border-radius:10px}
+.c-qrbox>div{display:grid;gap:4px;min-width:0}
+.c-qrbox b{font-size:14.5px}
+.c-qrbox small{font-size:12px;color:var(--sub)}
+.c-qrbox code{font-size:11px;word-break:break-all;color:var(--sky)}
+.c-qrbox p{margin:2px 0 4px;font-size:12.5px;line-height:1.45;color:var(--sub)}
+.c-qrbox .c-mini{justify-self:start}
+.c-admform{display:grid;gap:12px;padding:16px}
+.c-admform label{display:grid;gap:6px;font-size:13px;font-weight:700;color:var(--sub)}
+.c-admform input,.c-admform select{font:inherit;font-size:15px;padding:10px 12px;border:2px solid var(--ink);border-radius:10px;background:#fff;color:var(--ink);min-width:0}
+.c-adm .c-list li{display:flex;align-items:center;gap:10px;padding:12px 0;list-style:none}
+.c-adm ul.c-list{margin:0}
+.c-adm .c-sc{grid-template-columns:112px 1fr 38px}
