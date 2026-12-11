@@ -268,6 +268,10 @@ const TYPE6=[
   tag:{en:'Time with the people you met at the event matters most.',ko:'행사에서 만난 사람들과 함께하는 시간이 가장 소중해요.'},why:{en:'places to enjoy together',ko:'여럿이 함께 즐기기 좋은 곳'}},
  {id:'collector',emoji:'📸',art:'c_guide_excited',w:[.6,.2,.5,.3],pace:0,name:{en:'The Collector',ko:'추억 수집형'},short:{en:'photos & goods',ko:'사진·굿즈'},
   tag:{en:'You keep Pohang with photos, cozy spots and local goods.',ko:'사진과 감성 공간, 지역 굿즈로 포항을 오래 기억해요.'},why:{en:'spots for photos and keepsakes',ko:'사진과 기념품을 남길 곳'}}];
+// 스탬프 리워드: 매장 비용 부담 없이 운영 가능한 구성
+const TIERS=[[1,{en:'Pohang Vibe digital badge',ko:'포항바이브 디지털 배지'}],[3,{en:'Extra discount coupon at partner shops',ko:'제휴 매장 추가 할인 쿠폰'}],[5,{en:'Pohang explorer certificate + next-visit perks',ko:'포항 탐험 완료 인증서 + 재방문 혜택'}]];
+const LOCK='<svg class="c-lock-ic" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="4.5" y="10.5" width="15" height="10" rx="2.5"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/><circle cx="12" cy="15.5" r="1.2" fill="currentColor"/></svg>';
+const tierList=n=>`<div class="c-card c-rwd">${TIERS.map(([k,w])=>`<div class="${n>=k?'on':'off'}"><div><b>${L(`${k} stamp${k>1?'s':''}`,`스탬프 ${k}개`)}</b><span>${esc(tx(w))}</span></div>${n>=k?`<em>${L('Unlocked','획득')}</em>`:`<i aria-label="${L('Locked','잠김')}">${LOCK}</i>`}</div>`).join('')}</div>`;
 const typeOf=T=>TYPE6[T.type]||TYPE6[0];
 const isSpot=v=>v.kind==='sight'||v.kind==='shop'||v.kind==='exp'; // 코스에서 '명소' 칸을 차지하는 곳
 const TB={ // 유형별로 꼭 넣고 싶은 장소
@@ -690,12 +694,11 @@ function stampBody(r){ const got=getStamps(), ids=r?r.stops.map(s=>s.id):[];
     <div class="c-card c-char"><span class="c-av lg" style="background-image:${url(typeOf(S.T).art)}" aria-hidden="true"></span>
       <div><b>${L('My character','내 캐릭터')} <small>${got.length}/${SKINS.length}</small></b><p>${SKINS.map((s,i)=>`<em class="${i<got.length?'on':''}" title="${esc(tx(s.n))}">${i<got.length?s.e:'·'}</em>`).join('')}</p></div></div>`; }
 function benefitBody(r){ const got=getStamps().length, ids=r?r.stops.map(s=>s.id).filter(id=>isPartner(id)):[];
-  const tiers=[[1,{en:'Welcome drink at a partner café',ko:'제휴 카페 웰컴 음료'}],[3,{en:'Pohang local goods voucher',ko:'포항 로컬 굿즈 교환권'}],[5,{en:'Coupon pack for your next visit',ko:'재방문 쿠폰 팩'}]];
   return `<h2 class="c-h2">${L('Partner perks in your course','내 코스의 제휴 혜택')}</h2>
     ${ids.length?`<div class="c-card c-list">${ids.map(id=>`<div><b>${esc(vname(id))}</b><span>${esc(tx(PERK[V[id].kind]))}</span></div>`).join('')}</div>`:`<p class="c-fine">${L('No partner places in this course yet.','이번 코스에는 제휴 매장이 없어요.')}</p>`}
     <button class="c-btn sub" id="pk">${L('Show my guest code','참가자 코드 보기')}</button><p class="c-code" id="pkc" hidden></p>
     <h2 class="c-h2">${L('Stamp rewards','스탬프 리워드')}</h2>
-    <div class="c-card c-list">${tiers.map(([n,w])=>`<div class="${got>=n?'on':'off'}"><b>${L(`${n} stamp${n>1?'s':''}`,`스탬프 ${n}개`)}</b><span>${esc(tx(w))}</span>${got>=n?`<em>${L('Unlocked','획득')}</em>`:''}</div>`).join('')}</div>
+    ${tierList(got)}
     <h2 class="c-h2">${S.mode==='eve'?L('Stay one more day?','하루 더 머물러 볼까요?'):L('Stay another night?','하룻밤 더 머물까요?')}</h2>
     <div class="c-card c-list"><div><b>${L('Partner hotel','제휴 숙소')}</b><span>${L('15% off an extra night','1박 연장 15% 할인')}</span></div></div>`; }
 function bindCourse(r){
@@ -839,7 +842,6 @@ function openCoupon(id){ const v=V[id], a=getCoupons(), isNew=!a.includes(id), e
 function renderPassport(){ rerender=renderPassport; const got=getStamps(), ids=S.T?((currentRoute().r||{stops:[]}).stops.map(s=>s.id)):[];
   const free=got.filter(id=>!ids.includes(id)&&V[id]), done=ids.filter(id=>got.includes(id)).length;
   const tile=id=>{ const on=got.includes(id), v=V[id]; return `<div class="c-st${on?' on':''}">${!v.art?`<span class="emo">${v.emoji||'📍'}</span>`:`<span style="background-image:${url(v.art)}"></span>`}<b>${esc(vname(id))}</b>${on?`<small>✓ ${L('Stamped','적립')}</small>`:`<button class="scan" data-id="${id}">${L('Scan QR','QR 찍기')}</button>`}</div>`; };
-  const tiers=[[1,{en:'Welcome drink at a partner café',ko:'제휴 카페 웰컴 음료'}],[3,{en:'Pohang local goods voucher',ko:'포항 로컬 굿즈 교환권'}],[5,{en:'Coupon pack for your next visit',ko:'재방문 쿠폰 팩'}]];
   app.innerHTML=`<section class="cl has-nav">${topbar(false,'')}
     <div class="c-body">
       <div class="c-intro"><p class="c-eyebrow c-stage">VIBE PASSPORT</p><h1 class="c-h1">${L('My visit log','나의 방문 기록')}</h1></div>
@@ -852,7 +854,7 @@ function renderPassport(){ rerender=renderPassport; const got=getStamps(), ids=S
       <p class="c-lead">${L('Scan the QR at any Vibe Pass place to collect a stamp, even if it is not in your course.','코스에 없는 곳이어도 Vibe Pass 가맹점에서 QR을 찍으면 스탬프가 쌓여요.')}</p>
       <button class="c-btn sub" data-nav="pass">${L('Browse Vibe Pass places','Vibe Pass 가맹점 보기')}</button>
       <h2 class="c-h2">${L('Stamp rewards','스탬프 리워드')}</h2>
-      <div class="c-card c-list">${tiers.map(([n,w])=>`<div class="${got.length>=n?'on':'off'}"><b>${L(`${n} stamp${n>1?'s':''}`,`스탬프 ${n}개`)}</b><span>${esc(tx(w))}</span>${got.length>=n?`<em>${L('Unlocked','획득')}</em>`:''}</div>`).join('')}</div>
+      ${tierList(got.length)}
     </div>${nav('passport')}</section>`;
   app.querySelectorAll('.scan').forEach(b=>b.onclick=()=>{ const a=getStamps(), id=b.dataset.id; if(!a.includes(id)) a.push(id); setStamps(a); SND.play('stamp');
     track('stamp',{item_id:id,from:'passport',in_course:ids.includes(id),fit:V[id]?fits(V[id]):false,event:S.event||'none'}); renderPassport(); }); }

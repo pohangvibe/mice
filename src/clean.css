@@ -401,3 +401,13 @@ body.clean .game{max-width:480px;margin:0 auto;padding:0;border:0;min-height:100
 .c-heyebrow{color:#ffd56b;text-shadow:0 1px 0 rgba(0,0,0,.4)}
 .c-demo{margin:8px 0 0;font-size:12.5px;line-height:1.45;color:#ffe9a8;opacity:.95}
 .c-passhero p.c-demo{margin:10px 0 0;font-size:12px;font-weight:500;line-height:1.45;color:rgba(255,255,255,.72)}
+/* 스탬프 리워드 */
+.c-rwd{padding:4px 18px}
+.c-rwd>div{display:flex;align-items:center;gap:12px;padding:16px 0}
+.c-rwd>div+div{border-top:1.5px solid var(--line)}
+.c-rwd>div>div{flex:1;display:grid;gap:4px}
+.c-rwd b{font-size:19px;font-weight:800;letter-spacing:-.02em;color:var(--ink)}
+.c-rwd span{font-size:14px;color:var(--sub);line-height:1.4}
+.c-rwd em{flex:none;font-style:normal;font-size:14px;font-weight:800;color:var(--ink);background:var(--sun);border-radius:10px;padding:8px 10px}
+.c-rwd i{flex:none;display:grid;place-items:center;width:44px;color:#9aa0b4}
+.c-rwd .off b,.c-rwd .off span{color:#a3a8b8}
