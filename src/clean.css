@@ -477,3 +477,4 @@ body.clean .game{max-width:480px;margin:0 auto;padding:0;border:0;min-height:100
 .c-adm ul.c-list{margin:0}
 .c-adm .c-sc{grid-template-columns:112px 1fr 38px}
 .c-tienote{margin:4px 0 0;font-size:13px;color:var(--sub);line-height:1.45}
+.c-st-links{display:flex;justify-content:center;align-items:center;gap:2px;flex-wrap:wrap}.c-st-links>span{color:var(--sub);opacity:.6}

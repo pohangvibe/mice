@@ -917,6 +917,7 @@ body.clean .game{max-width:480px;margin:0 auto;padding:0;border:0;min-height:100
 .c-adm ul.c-list{margin:0}
 .c-adm .c-sc{grid-template-columns:112px 1fr 38px}
 .c-tienote{margin:4px 0 0;font-size:13px;color:var(--sub);line-height:1.45}
+.c-st-links{display:flex;justify-content:center;align-items:center;gap:2px;flex-wrap:wrap}.c-st-links>span{color:var(--sub);opacity:.6}
 </style>
 
 <script>(function(){function fz(){var s=Math.min(innerWidth/900,innerHeight/760);var z=s>1.05?Math.min(s,3):1;document.documentElement.style.setProperty('--z',String(Math.round(z*1000)/1000));}fz();addEventListener('resize',fz);})();</script>
@@ -1183,21 +1184,17 @@ function legText(m){ if(m.kind==='walk') return L(`🚶 Walk ${m.min} min · ${m
 
 // ---------- 코스 계산 ----------
 // T(취향): {vibe:0~3, mood:'calm'|'lively', company:'solo'|'group', drink:bool, food:'seafood'|'meat'|'market'|'light'}
-// ---------- 6가지 여행 유형 ----------
+// ---------- 4가지 여행 유형 ----------
 // w: 기존 장소 취향 점수(바다·맛·이야기·자연)에 주는 가중치, pace: 명소 수 조정
 const TYPE6=[
- {id:'recharger',emoji:'🌿',art:'c_coastal_dreamer',w:[1,0,0,.8],pace:-1,name:{en:'The Recharger',ko:'재충전형'},short:{en:'sea & rest',ko:'바다·휴식'},
-  tag:{en:'You recharge by the sea and in quiet ocean-view cafés.',ko:'바다와 오션뷰 카페에서 쉬며 에너지를 다시 채워요.'},why:{en:'sea views and places to rest',ko:'바다가 보이는 곳과 쉴 곳'}},
- {id:'foodie',emoji:'🍜',art:'c_local_taste_hunter',w:[0,1,0,0],pace:0,name:{en:'The Local Foodie',ko:'로컬 미식형'},short:{en:'local taste',ko:'로컬 맛'},
-  tag:{en:'Local food and markets are the heart of your trip.',ko:'지역 음식과 전통시장이 여행의 중심이에요.'},why:{en:'places to taste Pohang',ko:'포항의 맛을 즐길 곳'}},
- {id:'innovator',emoji:'💡',art:'c_k_culture_explorer',w:[0,0,1,0],pace:0,name:{en:'The Innovator',ko:'영감 탐구형'},short:{en:'science & history',ko:'과학·역사'},
-  tag:{en:'You find ideas in Pohang’s science, industry and history.',ko:'포항의 과학기술·산업·역사에서 영감을 찾아요.'},why:{en:'places with Pohang’s science, industry and history',ko:'포항의 과학·산업·역사를 만나는 곳'}},
- {id:'explorer',emoji:'🧭',art:'c_sunrise_chaser',w:[.6,.3,.6,.4],pace:1,name:{en:'The Explorer',ko:'도시 탐험형'},short:{en:'landmark',ko:'랜드마크'},
-  tag:{en:'You want to see every landmark you can.',ko:'랜드마크와 명소를 하나라도 더 가 보고 싶어요.'},why:{en:'must-see landmarks',ko:'꼭 가 볼 랜드마크'}},
- {id:'connector',emoji:'🤝',art:'c_guide_smiling',w:[.4,.6,.3,0],pace:0,name:{en:'The Connector',ko:'인연 교류형'},short:{en:'good together',ko:'함께하기'},
-  tag:{en:'Time with the people you met at the event matters most.',ko:'행사에서 만난 사람들과 함께하는 시간이 가장 소중해요.'},why:{en:'places to enjoy together',ko:'여럿이 함께 즐기기 좋은 곳'}},
- {id:'collector',emoji:'📸',art:'c_guide_excited',w:[.6,.2,.5,.3],pace:0,name:{en:'The Collector',ko:'추억 수집형'},short:{en:'photos & goods',ko:'사진·굿즈'},
-  tag:{en:'You keep Pohang with photos, cozy spots and local goods.',ko:'사진과 감성 공간, 지역 굿즈로 포항을 오래 기억해요.'},why:{en:'spots for photos and keepsakes',ko:'사진과 기념품을 남길 곳'}}];
+ {id:'recharger',emoji:'🌊',art:'c_coastal_dreamer',w:[1,0,0,.8],pace:-1,name:{en:'Seaside Healer',ko:'바다 힐링형'},short:{en:'sea & rest',ko:'바다·휴식'},
+  tag:{en:'The busy schedule is over. Time to recharge.',ko:'바쁜 일정은 끝, 이제 나를 충전할 시간.'},why:{en:'sea views and places to rest',ko:'바다가 보이는 곳과 쉴 곳'}},
+ {id:'foodie',emoji:'🍜',art:'c_local_taste_hunter',w:[0,1,0,0],pace:0,name:{en:'Local Foodie',ko:'로컬 미식형'},short:{en:'local taste',ko:'로컬 맛'},
+  tag:{en:'A city’s real charm starts with its food.',ko:'도시의 진짜 매력은 맛에서 시작된다.'},why:{en:'places to taste Pohang',ko:'포항의 맛을 즐길 곳'}},
+ {id:'innovator',emoji:'💡',art:'c_guide_curious',w:[0,0,1,0],pace:0,name:{en:'Knowledge Seeker',ko:'지식 탐구형'},short:{en:'industry & history',ko:'산업·역사'},
+  tag:{en:'New discoveries continue outside the venue.',ko:'행사장 밖에서도 새로운 발견은 계속된다.'},why:{en:'places with Pohang’s industry, science and history',ko:'포항의 산업·과학·역사를 만나는 곳'}},
+ {id:'collector',emoji:'📸',art:'c_k_culture_explorer',w:[.6,.2,.5,.3],pace:0,name:{en:'Moment Collector',ko:'감성 수집형'},short:{en:'photos & goods',ko:'사진·소품'},
+  tag:{en:'Pohang’s special moments, made into your own collection.',ko:'포항의 특별한 순간을 나만의 컬렉션으로.'},why:{en:'spots for photos, goods and keepsakes',ko:'사진과 소품, 기념품을 남길 곳'}}];
 // 스탬프 리워드: 매장 비용 부담 없이 운영 가능한 구성
 const TIERS=[[1,{en:'First explorer digital badge',ko:'첫 탐험 디지털 배지'}],[3,{en:'Extra discount at partner shops',ko:'제휴 매장 추가 할인 혜택'}],[5,{en:'Pohang explorer certificate & next-visit perks',ko:'포항 탐험 인증서 및 재방문 혜택'}]];
 const LOCK='<svg class="c-lock-ic" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="4.5" y="10.5" width="15" height="10" rx="2.5"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/><circle cx="12" cy="15.5" r="1.2" fill="currentColor"/></svg>';
@@ -1211,17 +1208,13 @@ const setUsed=a=>{ try{ localStorage.setItem('pvm-used',JSON.stringify(a)); }cat
 const typeOf=T=>TYPE6[T.type]||TYPE6[0];
 const isSpot=v=>v.kind==='sight'||v.kind==='shop'||v.kind==='exp'; // 코스에서 '명소' 칸을 차지하는 곳
 const TB={ // 유형별로 꼭 넣고 싶은 장소
- recharger:{songdo:6,yeongildae:6,railforest:4,'yeonsan-spa':8,'r-yacht':10,'f-ohuae':6,'n-sandy':5,'n-frank':4},
+ recharger:{songdo:6,yeongildae:8,homigot:8,railforest:4,'yeonsan-spa':8,'r-yacht':10,'f-ohuae':6,'n-sandy':5,'n-frank':4},
  foodie:{jukdo:16,'gongjin-market':10,'guryongpo-port':8,gwamegi:8,'f-simin':6,'f-janggi':6,'f-suhyang':5,'f-yeonggwang':4},
  innovator:{railforest:10,canal:8,'steel-art':16,warship:14,robolife:14,'lighthouse-museum':10,'guryongpo-street':8,'r-oi':12,'r-fromus':8,'r-potrijou':5},
- explorer:{spacewalk:16,yeongildae:10,homigot:10,canal:5,warship:4,jukdo:4,igari:6},
- connector:{'r-yacht':12,'r-maple':12,'r-photoism':10,'n-minam':8,'n-italybrew':8,'f-mukdori':5,spacewalk:4,jukdo:4},
  collector:{'r-photoism':14,'r-thanks':14,'r-potrijou':12,'r-byeorim':12,'r-pinky':10,'r-smile':6,spacewalk:8,damupo:8,canal:6,yeongildae:4,'n-heyan':6}};
 function typeBonus(v,T,eve){ const t=typeOf(T).id; let b=(TB[t]&&TB[t][v.id])||0;
   if(t==='recharger'){ if(v.ocean) b+=6; if(v.mood==='calm') b+=3; }
   else if(t==='foodie'){ if(v.kind==='food'&&(v.food||[]).some(f=>f==='seafood'||f==='market')) b+=6; }
-  else if(t==='explorer'){ if(v.kind==='sight') b+=3; if(v.mood==='lively') b+=3; }
-  else if(t==='connector'){ if(v.group) b+=6; if(v.kind==='bar'&&v.mood==='lively') b+=6; if(v.mood==='lively') b+=2; }
   else if(t==='collector'){ if(v.night&&eve) b+=6; if(v.kind==='shop') b+=6; if(v.ocean) b+=2; }
   return b; }
 const tdot=(v,T)=>{ const w=typeOf(T).w; return (v.v||[]).reduce((a,x,i)=>a+(x||0)*(w[i]||0),0); };
@@ -1320,7 +1313,7 @@ function presets(mode){ const e=EVENTS[S.event];
   const p=e?e.nextday:{date:addDays(isoOf(new Date()),1),from:660,until:1020,start:'stay'}; return {date:p.date,start:p.start,end:'station',from:p.from,until:p.until}; }
 const encT=T=>`${T.type}${T.mood[0]}${T.company[0]}${T.drink?1:0}${{seafood:'s',meat:'m',market:'k',light:'l'}[T.food]}`;
 const decT=s=>{ const m=(s||'').match(/^([0-5])([cl])([sgmt])([01])([smkl])$/); if(!m) return null;
-  return {type:+m[1],mood:m[2]==='c'?'calm':'lively',company:{s:'solo',m:'met',t:'team',g:'team'}[m[3]],drink:m[4]==='1',food:{s:'seafood',m:'meat',k:'market',l:'light'}[m[5]]}; };
+  return {type:[0,1,2,3,0,3][+m[1]],mood:m[2]==='c'?'calm':'lively',company:{s:'solo',m:'group',t:'group',g:'group'}[m[3]],drink:m[4]==='1',food:{s:'seafood',m:'meat',k:'market',l:'light'}[m[5]]}; };
 const enc=()=>`#t=${encT(S.T)}&m=${S.mode}&d=${S.date}&s=${S.start}&e=${S.end}&f=${S.from}&u=${S.until}&v=${S.travel}${S.custom?'&c='+S.custom.join('.'):''}`;
 function dec(h){ const q=Object.fromEntries(h.replace(/^#/,'').split('&').map(x=>x.split('='))); const T=decT(q.t);
   if(!T||!/^(eve|day)$/.test(q.m)||!/^\d{4}-\d\d-\d\d$/.test(q.d||'')||!PTS[q.s]||!PTS[q.e]||!(+q.f>0)||!(+q.u>+q.f)) return null;
@@ -1383,7 +1376,7 @@ const nav=cur=>`<nav class="c-nav" aria-label="${L('Main menu','메인 메뉴')}
 const goNav=k=>{ SND.play('click'); track('nav',{to:k}); if(k==='home') (S.T?renderHome():renderStart()); else if(k==='journey') (S.T?renderCourse(true):renderSetup(true)); else if(k==='pass') renderPass(); else renderPassport(); window.scrollTo({top:0}); };
 const sndIsOn=()=>!/OFF/.test((document.querySelector('.snd:not(.lang)')||{}).textContent||'');
 const FLOW=[['🗓',{en:'Set your time',ko:'일정 정하기'},{en:'Tonight or the day after, and where you leave from',ko:'오늘 저녁인지 다음 날인지, 어디서 출발하는지'}],
-  ['💬',{en:'Take the vibe test',ko:'취향 테스트 하기'},{en:'6 questions find your travel type, then a few course settings',ko:'6문항으로 여행 유형을 찾고, 일행·속도·식사를 골라요'}],
+  ['💬',{en:'Take the vibe test',ko:'취향 테스트 하기'},{en:'5 questions find your travel type, then a few course settings',ko:'5문항으로 여행 유형을 찾고, 일행·속도·식사를 골라요'}],
   ['🗺',{en:'Get your course',ko:'맞춤 코스 받기'},{en:'Built for your type and free time, and you can edit it',ko:'내 유형과 남는 시간에 맞춘 코스, 직접 고칠 수도 있어요'}],
   ['🎁',{en:'Collect stamps',ko:'스탬프 모으기'},{en:'Visit places and unlock perks',ko:'방문하면 혜택이 열려요'}]];
 const evRow=(e,id,attr)=>`<button class="c-row-btn" ${attr}><span class="c-tile">${e?(e.real?'🎫':'🧪'):'✏️'}</span><span class="c-rt"><b>${e?esc(tx(e.name)):L('Another event','다른 행사')}${e&&!e.real?` <em class="c-fic">${L('Example','예시')}</em>`:''}</b><small>${e?esc(tx(e.sched)):L('I will set the time and place myself','시간과 장소를 직접 정할게요')}</small></span><span class="c-chev">${I.chev}</span></button>`;
@@ -1399,9 +1392,10 @@ function renderStart(){ rerender=renderStart; const e=EVENTS[S.event];
       <h1 class="c-display">${L('After the event,<br>take a trip in <em>Pohang</em>','행사 끝나고,<br><em>포항</em> 여행 떠나볼까요?')}</h1>
       <p class="c-lead">${L('A quick vibe test finds your travel type, then we build a course for your free time.','취향 테스트로 내 여행 유형을 찾고, 남는 시간에 딱 맞는 코스를 짜 드려요.')}</p>
       <button class="c-btn" id="go">${e?L('Start my trip','포항 여행 시작'):L('Choose my event','내 행사 고르기')}</button>
-      <button class="c-st-about" id="ab">${L('How it works','어떻게 이용하나요?')}</button>
+      <div class="c-st-links"><button class="c-st-about" id="ab">${L('How it works','어떻게 이용하나요?')}</button><span aria-hidden="true">·</span><button class="c-st-about" id="sadm">📊 ${L('Organizer dashboard','주최자 대시보드')}</button></div>
     </div>${nav('home')}</section>`;
   $('go').onclick=()=>{SND.play('click');SND.startMusic();track('start',{event:S.event||'none'}); e?renderSetup(true):renderEvents();};
+  $('sadm').onclick=openAdmin;
   $('ab').onclick=()=>{ SND.play('open'); const ov=document.createElement('div'); ov.className='c-ov';
     ov.innerHTML=`<div class="c-sheet c-about" role="dialog" aria-modal="true" aria-labelledby="abt"><div class="c-shbody">
       <h2 id="abt">${L('How it works','이렇게 진행돼요')}</h2>
@@ -1423,46 +1417,41 @@ function renderEvents(){ rerender=renderEvents;
   window.scrollTo({top:0}); }
 
 // ---------- STEP 01: Discover Your Vibe ----------
-// 취향 테스트 = ① 여행 유형 찾기 6문항 + ② 코스 맞춤 조건
-// ① 선택지 하나가 유형 하나에 1점. 6문항 × 4지선다로 6개 유형이 각각 정확히 4번씩 나와 공평하다.
+// 취향 테스트 = ① 여행 유형 찾기 5문항 + ② 코스 맞춤 조건
+// ① 문항마다 4개 유형이 한 번씩 나온다. 여행 목적(Q1) 3점, 장소·체험·소비·최종 가치(Q2~Q5) 각 2점, 최대 11점.
+//    1,024가지 답 조합에서 네 유형이 23.2%씩 나오고, 동점은 7%(보너스 질문으로 결정).
 //    가장 점수가 높은 유형이 결과, 동점이면 먼저 고른 답의 유형.
 // ② 일행·속도·식사·뒤풀이는 유형 점수 없이 코스 계산에만 쓴다.
 const O=(v,e,ko,en,sko,sen)=>({v,e,t:{en,ko},s:{en:sen,ko:sko}});
 const QS=[
-  {key:'t1',part:'type',scene:'bg_coast',text:{en:'The event just ended! What do you want to do first?',ko:'행사가 끝났다! 가장 먼저 하고 싶은 건?'},opts:[
-    O('recharger','🌊','바닷가에 앉아 아무 생각 없이 쉬기','Sit by the sea and switch off','파도 소리만 들으며','Just the sound of waves'),
-    O('foodie','🦀','포항에서만 먹을 수 있는 음식 찾아가기','Go find food only Pohang has','물회, 대게, 과메기','Mulhoe, snow crab, gwamegi'),
-    O('explorer','🗺','지도를 켜고 유명한 곳부터 가 보기','Open the map and hit the famous spots','스페이스워크부터!','Space Walk first!'),
-    O('connector','🤝','오늘 만난 사람들에게 “같이 가요” 하기','Ask the people I met to come along','함께라서 더 즐겁게','More fun together')]},
-  {key:'t2',part:'type',scene:'bg_start',text:{en:'What do you always pack for a trip?',ko:'여행 가방에 꼭 챙기는 것은?'},opts:[
-    O('explorer','👟','오래 걸어도 편한 운동화','Comfortable sneakers','어디든 걸어서 가요','I walk everywhere'),
-    O('connector','📇','명함과 SNS 계정','Business cards and my socials','새로 만날 사람들을 위해','For the people I will meet'),
-    O('innovator','📓','떠오른 생각을 적을 메모장','A notebook for ideas','영감은 언제 올지 몰라요','Ideas can come anytime'),
-    O('collector','📷','카메라나 필름 카메라','A camera','모든 순간을 사진으로','Every moment is a photo')]},
-  {key:'t3',part:'type',scene:'bg_market',text:{en:'Where do you lose track of time when traveling?',ko:'여행지에서 시간 가는 줄 모르는 곳은?'},opts:[
-    O('recharger','☕','파도 소리 들리는 오션뷰 카페','An ocean-view café','창밖으로 바다가 보이는 곳','The sea right outside the window'),
-    O('foodie','🍢','먹거리 가득한 전통시장','A traditional market','구경하다 하나씩 사 먹기','Snacking as I wander'),
-    O('innovator','🏭','도시의 역사와 기술을 보여 주는 전시관','A science or history museum','철강 도시의 이야기','The story of the steel city'),
-    O('collector','🛍','예쁜 소품이 가득한 작은 가게','A small shop full of goods','기념품 고르는 재미','The fun of picking souvenirs')]},
-  {key:'t4',part:'type',scene:'bg_ocean',text:{en:'Two free hours just opened up! What now?',ko:'일정 사이에 2시간이 비었다! 뭘 할까?'},opts:[
-    O('foodie','🍜','소문난 맛집이라면 줄 서도 OK','Queue for a famous restaurant','맛있다면 기다릴 수 있어요','Worth the wait'),
-    O('explorer','🎢','근처 명소 한 곳 더 들르기','Squeeze in one more landmark','하나라도 더 보고 싶어요','One more spot!'),
-    O('connector','🧑‍🍳','사람들과 함께 원데이 클래스','A one-day class with others','같이 만들고 맛보기','Make and taste together'),
-    O('innovator','🔬','산업 현장이나 박물관 둘러보기','Visit an industry site or museum','몰랐던 걸 알아 가는 재미','Learning something new')]},
-  {key:'t5',part:'type',scene:'bg_coast',text:{en:'What stays with you longest after a trip?',ko:'여행에서 돌아와 가장 오래 남는 것은?'},opts:[
-    O('recharger','🍃','푹 쉬고 와서 개운해진 몸과 마음','A rested body and mind','다시 일할 힘이 생겨요','Ready to go again'),
-    O('explorer','🏁','“여기도 가 봤다!” 정복한 명소 목록','A list of places I conquered','지도에 찍힌 발자국','Footprints on the map'),
-    O('innovator','💡','새로 알게 된 이야기와 아이디어','New stories and ideas','일에도 쓸 수 있는 영감','Inspiration for work'),
-    O('collector','🖼','사진첩과 기념품','Photos and souvenirs','꺼내 볼 때마다 생각나요','I relive it every time')]},
-  {key:'t6',part:'type',scene:'bg_ocean',text:{en:'The one photo you post from Pohang?',ko:'SNS에 올릴 포항 사진 딱 한 장은?'},opts:[
-    O('recharger','🌇','노을 지는 바다','The sea at sunset','잔잔하고 따뜻한 풍경','Calm and golden'),
-    O('foodie','🥢','한상 가득 차린 포항 음식','A table full of local food','대게, 물회, 과메기','Snow crab, mulhoe, gwamegi'),
-    O('connector','👯','새 친구들과 찍은 단체 사진','A group photo with new friends','모두 한 프레임에','Everyone in one frame'),
-    O('collector','🎞','감성 가득한 레트로 사진관 사진','A retro photo-booth shot','나만의 포항 기념사진','My own Pohang keepsake')]},
+  {key:'t1',part:'type',pts:3,scene:'bg_coast',text:{en:'A new adventure in Pohang begins! The event is over. What moment are you most looking forward to?',ko:'포항에서의 새로운 모험이 시작된다! 행사 일정을 마친 당신, 가장 기대되는 순간은?'},opts:[
+    O('recharger','🌊','바다를 바라보며 여유롭게 쉬는 순간','Relaxing while looking out at the sea','파도 소리와 함께 한숨 돌리기','Catch my breath by the waves'),
+    O('foodie','🦀','포항에서만 맛볼 수 있는 음식을 만나는 순간','Tasting food you can only find in Pohang','물회, 대게, 과메기','Mulhoe, snow crab, gwamegi'),
+    O('innovator','🏭','포항만의 역사와 산업 이야기를 발견하는 순간','Discovering Pohang’s history and industry','철강 도시의 어제와 오늘','The steel city, then and now'),
+    O('collector','🏮','골목을 거닐며 특별한 공간을 발견하는 순간','Finding special spaces while strolling the alleys','나만 아는 장소 찾기','Spots only I know')]},
+  {key:'t2',part:'type',pts:2,scene:'bg_market',text:{en:'You find four places in an unfamiliar Pohang alley! Which one do you enter first?',ko:'포항의 낯선 골목에서 발견한 네 가지 장소! 가장 먼저 들어가 보고 싶은 곳은?'},opts:[
+    O('collector','🛍','개성 있는 소품과 굿즈가 가득한 작은 가게','A small shop full of unique goods','하나쯤 사 가고 싶은 곳','I want to take something home'),
+    O('recharger','☕','탁 트인 바다를 볼 수 있는 조용한 공간','A quiet place with an open sea view','창밖이 온통 바다','Nothing but sea outside'),
+    O('foodie','🍲','현지인들이 즐겨 찾는 오래된 맛집','An old restaurant locals love','간판보다 맛으로 유명한 곳','Famous for taste, not the sign'),
+    O('innovator','🔭','포항의 과거와 미래를 보여 주는 전시 공간','An exhibit on Pohang’s past and future','몰랐던 포항을 알게 되는 곳','Where I meet a Pohang I didn’t know')]},
+  {key:'t3',part:'type',pts:2,scene:'bg_start',text:{en:'You get a special experience in Pohang! If you could choose only one?',ko:'포항에서 특별한 체험 기회를 얻었다! 하나의 체험만 선택할 수 있다면?'},opts:[
+    O('foodie','🥢','포항의 대표 음식과 식문화를 경험하기','Experience Pohang’s signature food culture','시장 구경부터 한 끼까지','From the market to the table'),
+    O('innovator','🔬','포항의 산업과 과학기술에 얽힌 이야기 듣기','Hear stories of Pohang’s industry and science','해설과 함께 둘러보기','A guided look around'),
+    O('collector','🎨','나만의 포항 기념품 직접 만들어 보기','Make my own Pohang keepsake','공방에서 손으로 만들기','Handmade at a local studio'),
+    O('recharger','🌿','바다와 자연 속에서 여유로운 시간 보내기','Slow time by the sea and in nature','걷고, 쉬고, 바라보기','Walk, rest, look out')]},
+  {key:'t4',part:'type',pts:2,scene:'bg_ocean',text:{en:'You have 20,000 won to spend on your trip! What experience do you spend it on?',ko:'여행에 사용할 수 있는 2만 원이 생겼다! 어떤 경험에 사용하고 싶어?'},opts:[
+    O('innovator','🎟','흥미로운 전시나 해설이 있는 문화 체험','A cultural experience with exhibits or a guide','입장료와 해설 프로그램','Tickets and a guided program'),
+    O('collector','📷','포항에서만 구할 수 있는 기념품과 사진','Keepsakes and photos only Pohang has','굿즈와 사진관 한 컷','Goods and a photo-booth shot'),
+    O('recharger','🌅','전망 좋은 카페에서 즐기는 여유로운 시간','A slow time at a café with a view','오션뷰 자리에서 커피 한잔','Coffee by an ocean-view window'),
+    O('foodie','🦀','평소보다 특별한 포항 로컬 음식','Pohang local food a bit more special than usual','오늘만큼은 제대로 한 끼','Today, a proper feast')]},
+  {key:'t5',part:'type',pts:2,scene:'bg_coast',text:{en:'Time to leave Pohang! How do you want to remember this trip?',ko:'이제 포항을 떠날 시간! 이번 방문이 어떤 여행으로 기억되었으면 좋겠어?'},opts:[
+    O('foodie','😋','포항의 맛을 제대로 경험한 여행','A trip where I truly tasted Pohang','생각만 해도 군침 도는 기억','A memory that makes me hungry'),
+    O('collector','🖼','특별한 사진과 추억을 가득 남긴 여행','A trip full of special photos and memories','꺼내 볼 때마다 생각나는','I relive it every time'),
+    O('innovator','💡','새로운 지식과 영감을 얻어 간 여행','A trip where I gained new knowledge and ideas','일에도 쓸 수 있는 영감','Inspiration I can use at work'),
+    O('recharger','🍃','바쁜 일상에서 벗어나 재충전한 여행','A trip where I escaped the busy days and recharged','다시 일할 힘이 생긴','Ready to go again')]},
   {key:'company',part:'course',scene:'bg_start',text:{en:'Who are you going with?',ko:'누구와 함께 가나요?'},opts:[
     O('solo','🎧','혼자','Just me','혼자서도 편한 곳으로','Places easy to enjoy alone'),
-    O('met','🤝','행사에서 만난 사람들과','People I met at the event','이야기 나누기 좋은 곳으로','Places easy to talk in'),
-    O('team','👥','함께 온 팀·동료와','My team or colleagues','여럿이 가기 좋은 곳으로','Places for a group')]},
+    O('group','👥','여럿이','With others','동료, 행사에서 만난 사람, 가족·친구와','Colleagues, new friends, family')]},
   {key:'mood',part:'course',scene:'bg_coast',text:{en:'How packed should the course be?',ko:'코스는 어떤 속도가 좋아요?'},opts:[
     O('calm','🐢','한두 곳에서 느긋하게','Slow, one or two places','적게 가고 오래 머물기','Fewer stops, more time'),
     O('lively','⚡','여러 곳을 알차게','Packed, as many as I can','많이 보고 활기차게','More stops, more energy')]},
@@ -1475,14 +1464,13 @@ const QS=[
     O(true,'🍻','좋아요, 한잔해요','Yes, a drink sounds good','포차, 수제 맥주, 바','Pocha, craft beer, bars'),
     O(false,'🍰','술 대신 카페와 디저트','Café and dessert instead','차분하게 이야기하기','A calm place to talk')]}
 ];
-const typeScores=a=>{ const sc={}; for(const q of QS) if(q.part==='type'&&a[q.key]) sc[a[q.key]]=(sc[a[q.key]]||0)+1; return sc; };
+const typeScores=a=>{ const sc={}; for(const q of QS) if(q.part==='type'&&a[q.key]) sc[a[q.key]]=(sc[a[q.key]]||0)+(q.pts||1); return sc; };
 // 동점인 유형들 (먼저 고른 답 순서, 보너스 질문은 최대 4개)
 const tiedOf=a=>{ const sc=typeScores(a), mx=Math.max(0,...Object.values(sc)); return [...new Set(QS.filter(q=>q.part==='type').map(q=>a[q.key]).filter(v=>v&&sc[v]===mx))]; };
 // 1순위: 점수가 가장 높은 유형 · 동점이면 보너스 질문(tb)에서 고른 유형 · 보너스 답이 없으면 먼저 고른 답의 유형
 function calcType(a){ const tied=tiedOf(a), pick=a.tb&&tied.includes(a.tb)?a.tb:tied[0]; const i=TYPE6.findIndex(t=>t.id===pick); return i<0?0:i; }
 const TIEQ={recharger:['🌊','파도 소리 들으며 아무것도 안 하기','Do nothing but listen to the waves'],foodie:['🦀','현지인 맛집에서 배부르게 먹기','Eat my fill where locals eat'],
-  innovator:['💡','포항의 산업·역사 이야기 듣기','Hear Pohang’s story of steel and history'],explorer:['🧭','유명한 명소 하나라도 더 가기','See one more famous spot'],
-  connector:['🤝','새로 만난 사람들과 함께 다니기','Go around with new friends'],collector:['📸','사진과 기념품 잔뜩 남기기','Take home lots of photos and keepsakes']};
+  innovator:['💡','포항의 산업·역사 이야기 듣기','Hear Pohang’s story of steel and history'],collector:['📸','사진과 기념품 잔뜩 남기기','Take home lots of photos and keepsakes']};
 // 동점일 때만 나오는 보너스 질문
 function renderTie(next){ rerender=()=>renderTie(next); const all=tiedOf(ans), tied=all.slice(0,4), sc=typeScores(ans), n=qList().length;
   app.innerHTML=`<section class="cl">${topbar(true,'')}
@@ -1500,7 +1488,7 @@ const afterType=next=>tiedOf(ans).length>1?renderTie(next):renderReveal(next);
 let ans={};
 const qList=()=>QS.filter(q=>!q.eveOnly||S.mode==='eve');
 const qText=q=>tx(q.text[S.mode]||q.text);
-// 유형 6문항을 마치면: 여행 유형 결과 + 점수 → 코스 조건으로
+// 유형 5문항을 마치면: 여행 유형 결과 + 점수 → 코스 조건으로
 function renderReveal(next){ rerender=()=>renderReveal(next); const t=TYPE6[calcType(ans)], sc=typeScores(ans), rest=qList().length-next, eve=S.mode==='eve';
   const fav=Object.entries(TB[t.id]).sort((a,b)=>b[1]-a[1]).map(([id])=>id).filter(id=>V[id]&&!(eve&&V[id].day)).slice(0,3);
   const nmT=x=>LANG==='ko'?x.name.ko:x.name.en;
@@ -1510,8 +1498,8 @@ function renderReveal(next){ rerender=()=>renderReveal(next); const t=TYPE6[calc
       <p class="c-clear">STAGE CLEAR!</p>
       <div class="c-rv-av" style="background-image:${url(t.art)}" aria-hidden="true"></div>
       <div class="c-rv-t"><p class="c-eyebrow">${L('Your travel type is','당신의 여행 유형은')}</p><h1>${t.emoji} ${esc(nmT(t))}</h1>${LANG==='ko'?`<p class="c-rv-en">${t.name.en}</p>`:''}<p class="c-lead">${esc(tx(t.tag))}</p></div>
-      <div class="c-card c-scores"><p class="c-glabel">${L('Type scores','유형 점수')}<small>${L('1 point per answer · max 4','답 하나당 1점 · 최대 4점')}</small></p>
-        ${TYPE6.map(x=>`<div class="c-sc${x.id===t.id?' on':''}"><span>${x.emoji} ${esc(nmT(x))}</span><i><b style="width:${(sc[x.id]||0)/4*100}%"></b></i><em>${sc[x.id]||0}</em></div>`).join('')}${tiedOf(ans).length>1?`<p class="c-tienote">🎲 ${L(`Tie at ${sc[t.id]} points, decided by your bonus pick.`,`${sc[t.id]}점 동점이라 보너스 질문에서 고른 유형으로 정했어요.`)}</p>`:''}</div>
+      <div class="c-card c-scores"><p class="c-glabel">${L('Type scores','유형 점수')}<small>${L('Q1 3 pts · Q2–Q5 2 pts · max 11','Q1 3점 · Q2~Q5 2점 · 최대 11점')}</small></p>
+        ${TYPE6.map(x=>`<div class="c-sc${x.id===t.id?' on':''}"><span>${x.emoji} ${esc(nmT(x))}</span><i><b style="width:${(sc[x.id]||0)/11*100}%"></b></i><em>${sc[x.id]||0}</em></div>`).join('')}${tiedOf(ans).length>1?`<p class="c-tienote">🎲 ${L(`Tie at ${sc[t.id]} points, decided by your bonus pick.`,`${sc[t.id]}점 동점이라 보너스 질문에서 고른 유형으로 정했어요.`)}</p>`:''}</div>
       ${fav.length?`<div class="c-card c-likes"><p class="c-glabel">${L('Places you will love in Pohang','이 유형이 좋아할 포항')}</p><p>${fav.map(id=>esc(vname(id))).join(' · ')}</p></div>`:''}
       <p class="c-note">${L(`${rest} quick questions left to fit the course to your time and company.`,`이제 ${rest}가지만 더 알려 주면 ${t.name.ko}에 맞춘 코스를 짜 드려요.`)}</p>
     </div>
@@ -1535,7 +1523,7 @@ function renderQ(i){ rerender=()=>renderQ(i); const QL=qList(), q=QL[i], n=QL.le
     track('quiz_answer',{q:q.key,a:String(ans[q.key])});
     setTimeout(()=>{ if(q.part==='type'&&QL[i+1]&&QL[i+1].part!=='type') afterType(i+1); else if(i+1<n) renderQ(i+1); else { S.T={company:ans.company,mood:ans.mood,food:ans.food,drink:S.mode==='eve'&&!!ans.drink,type:ans.t1!=null?calcType(ans):(ans.type||0)}; SND.play('result'); renderCourse(true); } }, matchMedia('(prefers-reduced-motion: reduce)').matches?0:260); });
   window.scrollTo({top:0}); }
-const chipsOf=T=>[T.mood==='calm'?L('Slow','느긋하게'):L('Packed','알차게'),{solo:L('Solo','혼자'),met:L('New friends','새인연과'),team:L('With my team','동료와')}[T.company],...(S.mode==='eve'?[T.drink?L('A drink','술 한잔'):L('No drinks','술 없이')]:[]),
+const chipsOf=T=>[T.mood==='calm'?L('Slow','느긋하게'):L('Packed','알차게'),{solo:L('Solo','혼자'),group:L('Together','여럿이')}[T.company],...(S.mode==='eve'?[T.drink?L('A drink','술 한잔'):L('No drinks','술 없이')]:[]),
   {seafood:L('Seafood','해산물'),meat:L('BBQ','고기'),market:L('Market food','시장 음식'),light:L('Simple meal','가볍게')}[T.food]];
 const jo=(w,a,b)=>{ const c=String(w).trim().charCodeAt(String(w).trim().length-1); return c>=0xAC00&&c<=0xD7A3&&(c-0xAC00)%28?a:b; }; // 받침에 따라 을/를
 const mtitle=T=>{ const t=typeOf(T); return `${t.emoji} ${LANG==='ko'?t.name.ko:t.name.en}`; };
@@ -1548,9 +1536,9 @@ function pointsOf(r){ if(!r) return []; const T=S.T, eve=S.mode==='eve', st=r.st
   const out=[];
   if(!fit.length) out.push([ty.emoji,L(`Most places ${ty.name.en} loves are closed at this time. See the ${eve?'day-after':'evening'} course for more.`,`${ty.name.ko}이 좋아할 곳은 이 시간에 문을 닫는 곳이 많아요. ${eve?'다음 날':'오늘 저녁'} 코스에서 더 만나 보세요.`)]);
   if(fit.length) out.push([ty.emoji,L(`As ${ty.name.en}, you get ${fit.length} ${tx(ty.why)}: ${list(fit)}.`,`${ty.name.ko}이라 ${tx(ty.why)} ${fit.length}곳을 넣었어요: ${list(fit)}.`)]);
-  const CO={solo:L('Easy to enjoy alone','혼자서도 편하게 즐길 수 있는 곳'),met:L('Easy to talk with people you just met','처음 만난 사람들과도 이야기 나누기 좋은 곳'),team:L('Room for the whole group','여럿이 함께 가기 좋은 곳')}[T.company];
+  const CO={solo:L('Easy to enjoy alone','혼자서도 편하게 즐길 수 있는 곳'),group:L('Good for a group','여럿이 함께 가기 좋은 곳')}[T.company];
   const PA=T.mood==='calm'?L(`only ${sights.length} stop${sights.length===1?'':'s'} so you can linger`,`둘러볼 곳은 ${sights.length}곳만 넣고 한 곳에 오래 머물도록 여유 있게 짰어요`):(sights.length<=1?L(`${sights.length} stop, as much as your free time allows`,`자유시간에 맞춰 둘러볼 곳 ${sights.length}곳을 넣었어요`):L(`${sights.length} stops packed into your free time`,`둘러볼 곳 ${sights.length}곳을 자유시간 안에 알차게 넣었어요`));
-  out.push([T.company==='solo'?'🎧':T.company==='met'?'🤝':'👥',L(`${CO}: ${PA}.`,`${CO} 위주로, ${PA}.`)]);
+  out.push([T.company==='solo'?'🎧':'👥',L(`${CO}: ${PA}.`,`${CO} 위주로, ${PA}.`)]);
   const ate=food&&(V[food.id].food||[]).includes(T.food);
   if(food&&!ate) out.push(['🍽',L(`No ${tx(FOODW[T.food])} place fits this time and route, so ${eve?'dinner':'lunch'} is at ${nm(food)} (${esc(menu(food))}).`,`이 시간·동선에 맞는 ${tx(FOODW[T.food])} 식당이 없어서 ${eve?'저녁':'점심'}은 ${nm(food)}에서 ${esc(menu(food))}${jo(menu(food),'을','를')} 먹어요.`)]);
   if(ate) out.push(['🍽',L(`You picked ${tx(FOODW[T.food])}: ${eve?'dinner':'lunch'} at ${nm(food)} (${esc(menu(food))}).`,`${tx(FOODW[T.food])}${jo(tx(FOODW[T.food]),'을','를')} 골라서 ${eve?'저녁':'점심'}은 ${nm(food)}에서 ${esc(menu(food))}${jo(menu(food),'을','를')} 먹어요.`)]);
@@ -1640,7 +1628,7 @@ function renderCourse(fresh){ rerender=()=>renderCourse(false); if(fresh){ adjus
 function whyLine(v){ const T=S.T, out=[];
   if(typeBonus(v,T,S.mode==='eve')>=8||(v.kind==='sight'&&tdot(v,T)>=2)) out.push(`${typeOf(T).emoji} ${tx(typeOf(T).short)}`);
   if(v.mood===T.mood) out.push(T.mood==='calm'?L('quiet','한적함'):L('lively','활기참'));
-  if(T.company!=='solo'&&v.group) out.push(T.company==='met'?L('easy to talk','대화하기 좋음'):L('good for groups','단체 OK')); if(T.company==='solo'&&v.mood==='calm'&&v.kind!=='sight') out.push(L('fine alone','혼자도 편함'));
+  if(T.company!=='solo'&&v.group) out.push(L('good for groups','여럿이 OK')); if(T.company==='solo'&&v.mood==='calm'&&v.kind!=='sight') out.push(L('fine alone','혼자도 편함'));
   if(v.kind==='food'&&(v.food||[]).includes(T.food)) out.push(L(`your pick: ${tx(FOODW[T.food])}`,`고른 메뉴: ${tx(FOODW[T.food])}`));
   if(v.ocean) out.push(L('sea view','바다 전망'));
   if(S.mode==='eve'&&v.night) out.push(L('night view','야경'));
@@ -1914,8 +1902,8 @@ const qrSvg=(text,px=4)=>{ const M=QR(text); if(!M) return ''; const n=M.length,
 
 // ---------- 주최자용 대시보드 (B2B 시연, 수치는 모두 가상) ----------
 const BASE_URL='https://pohangvibe.github.io/mice/';
-const DEMO={hackathon:{guests:500,test:380,course:342,visitors:214,visits:620,coupons:184,spend:4600000,nextday:82,eve:296,cat:{cafe:58,food:76,shop:22,exp:28},types:[17,19,13,18,20,13],top:['f-mukdori','n-italybrew','r-photoism','n-heyan','r-yacht']},
-  conference:{guests:1200,test:840,course:770,visitors:452,visits:1310,coupons:395,spend:9800000,nextday:236,eve:604,cat:{cafe:131,food:164,shop:47,exp:53},types:[15,18,21,16,17,13],top:['f-mukdori','n-hewa','n-frank','r-thanks','f-hwanyeo']}};
+const DEMO={hackathon:{guests:500,test:380,course:342,visitors:214,visits:620,coupons:184,spend:4600000,nextday:82,eve:296,cat:{cafe:58,food:76,shop:22,exp:28},types:[27,24,21,28],top:['f-mukdori','n-italybrew','r-photoism','n-heyan','r-yacht']},
+  conference:{guests:1200,test:840,course:770,visitors:452,visits:1310,coupons:395,spend:9800000,nextday:236,eve:604,cat:{cafe:131,food:164,shop:47,exp:53},types:[24,22,30,24],top:['f-mukdori','n-hewa','n-frank','r-thanks','f-hwanyeo']}};
 let admEv='hackathon';
 function renderAdmin(){ rerender=renderAdmin; const e=EVENTS[admEv], D=DEMO[admEv], ko=LANG==='ko', num=x=>x.toLocaleString(ko?'ko-KR':'en-US');
   const pct=x=>Math.round(x*100)+'%', man=ko?`${Math.round(D.spend/10000).toLocaleString('ko-KR')}만원`:`₩${(D.spend/1e6).toFixed(1)}M`;
@@ -1936,7 +1924,7 @@ function renderAdmin(){ rerender=renderAdmin; const e=EVENTS[admEv], D=DEMO[admE
       <h2 class="c-h2">${L('Coupon use by category','상권별 쿠폰 사용 현황')}</h2>
       <div class="c-card c-bars">${Object.entries(D.cat).map(([k,v])=>`<div><i><b style="height:${v/mxC*100}%"><em>${v}</em></b></i><span>${CL[k]}</span></div>`).join('')}</div>
       <h2 class="c-h2">${L('Guest travel types','참가자 여행 유형')}</h2>
-      <div class="c-card c-scores">${TYPE6.map((t,i)=>`<div class="c-sc"><span>${t.emoji} ${esc(ko?t.name.ko:t.name.en)}</span><i><b style="width:${D.types[i]/25*100}%"></b></i><em>${D.types[i]}%</em></div>`).join('')}</div>
+      <div class="c-card c-scores">${TYPE6.map((t,i)=>`<div class="c-sc"><span>${t.emoji} ${esc(ko?t.name.ko:t.name.en)}</span><i><b style="width:${D.types[i]/35*100}%"></b></i><em>${D.types[i]}%</em></div>`).join('')}</div>
       <h2 class="c-h2">${L('Top partner places','인기 제휴 매장')}</h2>
       <ol class="c-card c-rank">${D.top.map((id,i)=>`<li><b>${i+1}</b><span>${esc(vname(id))}<small>${CL[catOf(V[id])]}</small></span><em>${num(Math.round(D.coupons*[.16,.12,.1,.08,.07][i]))}${L(' uses','건')}</em></li>`).join('')}</ol>
       <h2 class="c-h2">${L('Event QR','행사 전용 QR')}</h2>
