@@ -1240,32 +1240,36 @@ function plan(o){ // o:{mode:'eve'|'day', date, start, end, from, until, travel,
   const d=dayInfo(o.date), T=o.T, eve=o.mode==='eve', tEnd=o.until-(eve?10:20), hours=(o.until-o.from)/60;
   const ok=v=>!(v.closed&&v.closed(d));
   const dist=v=>Math.min(hv(ptOf(o.start),v),hv(ptOf(o.end),v));
-  const pre=(list,n,fictMax=99)=>{ let f=0; return list.filter(ok).map(v=>({v,s:vscore(v,T,o.mode,eve?1200:720,d)-dist(v)*(eve?3:0.8)})).sort((a,b)=>b.s-a.s).filter(x=>!x.v.pspot||f++<fictMax).slice(0,n).map(x=>x.v); }; // 제휴 쇼핑·체험은 후보에 2곳까지 (명소가 밀려나지 않게)
+  const pre=(list,n,fictMax=99)=>{ let f=0; const r=list.filter(ok).map(v=>({v,s:vscore(v,T,o.mode,eve?1200:720,d)-dist(v)*(eve?3:0.8)})).sort((a,b)=>b.s-a.s).filter(x=>!x.v.pspot||f++<fictMax);
+    const top=r.slice(0,n); if(!isSpot(list[0]||{})) for(const x of r.slice(n).filter(x=>!isPartner(x.v.id)).slice(0,2)) top.push(x); return top.map(x=>x.v); }; // 식당·카페·술집은 제휴가 아닌 곳도 2곳씩 후보에 넣어 둔다 // 제휴 쇼핑·체험은 후보에 2곳까지 (명소가 밀려나지 않게)
   const dinnerToo=!eve&&o.until>=1170; // 다음 날이라도 저녁까지 머무르면 저녁 식사도 넣는다
   let items;
   if(eve) items=[...pre(VENUES.filter(v=>isSpot(v)&&!v.day),7,2),...pre(VENUES.filter(v=>v.kind==='food'&&!v.day&&/D/.test(v.meal)),6),
     ...(T.drink?pre(VENUES.filter(v=>v.kind==='bar'),4):pre(VENUES.filter(v=>v.kind==='cafe'&&!v.day),4))];
   else { items=[...pre(VENUES.filter(isSpot),8,2),...pre(VENUES.filter(v=>v.kind==='food'&&/L/.test(v.meal)),4),...pre(VENUES.filter(v=>v.kind==='cafe'),3)];
     if(dinnerToo) for(const v of pre(VENUES.filter(v=>v.kind==='food'&&/D/.test(v.meal)&&!v.day),3)) if(!items.includes(v)) items.push(v); }
+  items.sort((a,b)=>vscore(b,T,o.mode,eve?1200:720,d)-vscore(a,T,o.mode,eve?1200:720,d)); // 좋은 코스를 먼저 찾아 가지치기가 잘 되게
   const slow=T.mood==='calm'; // STAGE 03: 한두 곳에서 느긋하게 ↔ 여러 곳을 알차게
   const base=eve?(hours<=3?1:hours<=4.5?2:3):(hours<=3.5?2:hours<=5?3:4);
   const maxS=Math.max(1,(eve?base:base-(slow?1:0)+(!slow&&hours>5.5?1:0))+typeOf(T).pace); // 재충전형은 하나 적게, 도시 탐험형은 하나 많게 // 저녁은 시간이 짧아 명소 수는 그대로, 다음 날만 속도에 따라 조절
   const wantX=eve?(T.drink?40:15):(T.food==='light'||!T.drink?10:0); // 술/카페 취향인데 빠지면 감점
   const needMeal=eve?o.from<=1230:(o.from<=780&&o.until>=840);
-  const maxP=maxS<=2?1:2; // 제휴 쇼핑·체험은 코스당 1~2곳까지 (관광지가 중심이 되게)
+  // 코스 구성 기준 (COURSE_RULE): ① 관광지가 중심 — 저녁 1곳 이상, 다음 날 2곳 이상(명소 칸이 3개 이상일 때)
+  //   ② 제휴 매장은 식당·카페·쇼핑·체험을 통틀어 코스당 최대 2곳 ③ 제휴 쇼핑·체험은 1곳까지, 관광지 수를 넘지 않게
+  const minSight=eve?1:(maxS>=3?2:1), maxPT=2, maxP=1;
   let best=null;
   // meal: 1=점심(다음 날) 또는 저녁(오늘 저녁), 2=다음 날 저녁
   // 가지치기용 상한: 남은 칸을 가장 높은 점수로 채워도 지금 최고 코스를 못 넘으면 더 보지 않는다
   const top=k=>Math.max(0,...items.filter(v=>v.kind===k||(k==='x'&&(v.kind==='bar'||v.kind==='cafe'))).map(v=>vscore(v,T,o.mode,1440,d)));
   const mxS=Math.max(0,...items.filter(isSpot).map(v=>vscore(v,T,o.mode,1440,d)))+4, mxF=top('food'), mxX=top('x'), nMeals=dinnerToo?2:1;
-  const dfs=(prev,t,used,stops,sc,trav,wait,nS,meal,hasX,nP)=>{
+  const dfs=(prev,t,used,stops,sc,trav,wait,nS,meal,hasX,nP,nPT,nSi)=>{
     const hasF=!!(meal&1);
     if(best&&sc+nS*4-trav*0.7+(maxS-nS)*mxS+(nMeals-((meal&1)+(meal>>1&1)))*mxF+(hasX?0:mxX)<best.score) return;
     if(stops.length){ const back=leg(prev,o.end,o.travel), end=t+back.min;
-      if(end<=tEnd){ const tot=sc+nS*4-(trav+back.min)*0.7-wait*0.3-Math.max(0,tEnd-end-(slow?90:45))*(eve?0.1:0.3)-(needMeal&&!hasF?80:0)-(dinnerToo&&!(meal&2)?40:0)-(hasX?0:wantX)-(stops.some(s=>V[s.id].kind==='sight')?0:120); // 관광지가 하나도 없으면 크게 감점
+      if(end<=tEnd){ const tot=sc+nS*4-(trav+back.min)*0.7-wait*0.3-Math.max(0,tEnd-end-(slow?90:45))*(eve?0.1:0.3)-(needMeal&&!hasF?80:0)-(dinnerToo&&!(meal&2)?40:0)-(hasX?0:wantX)-Math.max(0,minSight-nSi)*120-(nP>nSi?120:0); // 기준 미달이면 크게 감점
         if(!best||tot>best.score) best={stops:stops.slice(),back,end,score:tot}; } }
     for(const v of items){ if(used.has(v.id)) continue; const k=v.kind, x=k==='bar'||k==='cafe';
-      const spot=isSpot(v); if(spot&&nS>=maxS) continue; if(v.pspot&&nP>=maxP) continue; if(x&&hasX) continue; if(x&&needMeal&&!hasF) continue;
+      const spot=isSpot(v); if(spot&&nS>=maxS) continue; if(v.pspot&&nP>=maxP) continue; if(isPartner(v.id)&&nPT>=maxPT) continue; if(x&&hasX) continue; if(x&&needMeal&&!hasF) continue;
       const m=leg(prev,v.id,o.travel); let arr=t+m.min, w=0, bit=0;
       if(k==='food'){ if(eve){ if(hasF||arr>1290) continue; bit=1; }
         else if(arr>=660&&arr<=840&&!hasF&&/L/.test(v.meal)) bit=1;           // 다음 날 점심: 11:00~14:00 도착
@@ -1275,9 +1279,9 @@ function plan(o){ // o:{mode:'eve'|'day', date, start, end, from, until, travel,
       const lv=arr+stayOf(v,o);
       if(lv+leg(v.id,o.end,o.travel).min>tEnd) continue;
       used.add(v.id); stops.push({id:v.id,arr,lv,leg:m,dinner:bit===2});
-      dfs(v.id,lv,used,stops,sc+vscore(v,T,o.mode,arr,d),trav+m.min,wait+w,nS+(spot?1:0),meal|bit,hasX||x,nP+(v.pspot?1:0));
+      dfs(v.id,lv,used,stops,sc+vscore(v,T,o.mode,arr,d),trav+m.min,wait+w,nS+(spot?1:0),meal|bit,hasX||x,nP+(v.pspot?1:0),nPT+(isPartner(v.id)?1:0),nSi+(k==='sight'?1:0));
       stops.pop(); used.delete(v.id); } };
-  dfs(o.start,o.from,new Set(),[],0,0,0,0,0,false,0);
+  dfs(o.start,o.from,new Set(),[],0,0,0,0,0,false,0,0,0);
   return best; }
 
 // 편집한 코스: 고른 순서대로 실제 이동시간·영업시간·머무는 시간을 다시 계산
@@ -1516,6 +1520,8 @@ function pointsOf(r){ if(!r) return []; const T=S.T, eve=S.mode==='eve', st=r.st
   if(ate) out.push(['🍽',L(`You picked ${tx(FOODW[T.food])}: ${eve?'dinner':'lunch'} at ${nm(food)} (${esc(menu(food))}).`,`${tx(FOODW[T.food])}${jo(tx(FOODW[T.food]),'을','를')} 골라서 ${eve?'저녁':'점심'}은 ${nm(food)}에서 ${esc(menu(food))}${jo(menu(food),'을','를')} 먹어요.`)]);
   if(eve&&T.drink&&bar&&!fit.includes(bar)) out.push(['🍻',L(`After-party drink at ${nm(bar)}.`,`네트워킹 뒤풀이는 ${nm(bar)}에서 한잔해요.`)]);
   else if(cafe&&!fit.includes(cafe)) out.push(['☕',L(`Wrap up with a coffee at ${nm(cafe)}.`,`마무리는 ${nm(cafe)}에서 커피 한잔.`)]);
+  const nSi=st.filter(x=>x.v.kind==='sight').length, nPt=st.filter(x=>isPartner(x.id)).length;
+  out.push(['📐',L(`Course rule: built around ${nSi} sight${nSi>1?'s':''}, with partner shops capped at 2 (${nPt} here).`,`코스 기준: 관광지 ${nSi}곳을 중심으로 짜고, 제휴 매장은 최대 2곳까지만 넣어요 (이번 코스 ${nPt}곳).`)]);
   return out; }
 
 // ---------- 깔끔한 화면 공통 (일정·코스·스탬프·혜택) ----------
@@ -1918,7 +1924,7 @@ const openAdmin=()=>{ SND.play('click'); track('admin_open',{}); try{ history.re
 // ---------- 시작 ----------
 const s0=dec(location.hash); let s1=null; if(!s0){ try{ s1=dec(localStorage.getItem('pvm-last')||''); }catch(e){} }
 if(/[?&]view=admin/.test(location.search)) renderAdmin(); else if(s0){ Object.assign(S,s0); renderCourse(true); } else if(s1){ Object.assign(S,s1); renderHome(); } else renderStart();
-window.__pvm={plan,S,V,VENUES,EVENTS,PTS,presets,leg,vscore,QS,calcType,TYPE6,typeBonus,pointsOf,currentRoute,QR,qrSvg};
+window.__pvm={plan,S,V,VENUES,EVENTS,PTS,presets,leg,vscore,QS,calcType,TYPE6,typeBonus,pointsOf,currentRoute,QR,qrSvg,isPartner};
 })();
 
 </script>
