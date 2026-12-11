@@ -242,3 +242,128 @@ body.clean .game{max-width:480px;margin:0 auto;padding:0;border:0;min-height:100
 .c-ticket>*{flex-shrink:0}.c-ticket>b{flex-shrink:1}
 .c-start{position:relative}
 .c-ticket{margin:0}
+.c-stage{font-family:"Silkscreen",var(--font);font-size:14px;letter-spacing:.04em;color:var(--sky)}
+.c-stage span{color:var(--ter)}
+.c-points{padding:16px}
+.c-points .c-glabel{margin-bottom:10px}
+.c-points ul{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.c-points li{display:flex;gap:10px;align-items:flex-start}
+.c-points li>span{flex:none;width:30px;height:30px;border-radius:9px;background:var(--sun-soft);display:grid;place-items:center;font-size:16px}
+.c-points li p{margin:3px 0 0;font-size:14.5px;line-height:1.6;color:var(--ink2)}
+
+/* ---------- 하단 메뉴 (Home · Journey · Vibe Pass · Passport) ---------- */
+.has-nav>.c-body{flex:1 0 auto}
+.c-nav{position:sticky;bottom:0;z-index:6;display:grid;grid-template-columns:repeat(4,1fr);height:calc(64px + env(safe-area-inset-bottom,0px));padding-bottom:env(safe-area-inset-bottom,0px);background:#fff;border-top:var(--bd);box-sizing:border-box}
+.c-nav button{border:0;background:none;display:grid;justify-items:center;align-content:center;gap:2px;font:inherit;font-size:11.5px;font-weight:700;color:var(--ter);padding:0;letter-spacing:0}
+.c-nav svg{width:22px;height:22px;fill:currentColor;padding:3px 12px;border-radius:10px;box-sizing:content-box}
+.c-nav button.on{color:var(--ink)}
+.c-nav button.on svg{background:var(--sun);box-shadow:inset 0 0 0 2px var(--ink)}
+.c-nav button:active svg{transform:translateY(1px)}
+.has-nav .c-cta{bottom:calc(64px + env(safe-area-inset-bottom,0px));padding-bottom:12px}
+.c-start .c-nav{position:relative;flex:none}
+.c-start.has-nav .c-st-sheet{padding-bottom:16px}
+
+/* ---------- 공통 작은 버튼·칩·토글 ---------- */
+.c-mini{flex:1;min-width:0;height:40px;border:var(--bd);border-radius:10px;background:var(--sun);font:inherit;font-size:14px;font-weight:800;color:var(--ink);box-shadow:0 3px 0 var(--ink);display:grid;place-items:center;padding:0 12px;white-space:nowrap;transition:transform .08s,box-shadow .08s}
+.c-mini.sub{background:#fff}
+.c-mini.on{background:var(--navy);color:#fff}
+.c-mini.ghost{border-style:dashed;border-color:#b9b19b;box-shadow:none;background:none;color:var(--sub);font-weight:700}
+.c-mini:active{transform:translateY(2px);box-shadow:0 1px 0 var(--ink)}
+.c-chips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:0 -20px;padding:2px 20px 6px}
+.c-chips::-webkit-scrollbar{display:none}
+.c-chips button{flex:none;height:38px;padding:0 16px;border:var(--bd);border-radius:999px;background:#fff;font:inherit;font-size:14.5px;font-weight:700;color:var(--ink);box-shadow:0 3px 0 var(--ink)}
+.c-chips button.on{background:var(--ink);color:#fff}
+.c-chips.sm{margin-top:-8px}
+.c-chips.sm button{height:34px;font-size:13.5px;padding:0 13px}
+.c-toggle{display:flex;align-items:center;gap:12px;font-size:15px;font-weight:700;cursor:pointer;margin-top:-6px;position:relative}
+.c-toggle input{position:absolute;opacity:0;width:1px;height:1px}
+.c-sw{flex:none;width:46px;height:28px;border:var(--bd);border-radius:999px;background:var(--card2);position:relative;box-sizing:border-box;transition:background .15s}
+.c-sw::after{content:'';position:absolute;top:2px;left:2px;width:20px;height:20px;border-radius:50%;background:#fff;border:2px solid var(--ink);box-sizing:border-box;transition:transform .15s}
+.c-toggle input:checked+.c-sw{background:var(--sun)}
+.c-toggle input:checked+.c-sw::after{transform:translateX(18px)}
+.c-toggle input:focus-visible+.c-sw{outline:3px solid var(--sky);outline-offset:2px}
+.c-toggle small{display:block;font-size:12.5px;font-weight:500;color:var(--ter)}
+.c-toggle.off{cursor:default}.c-toggle.off .c-sw{opacity:.5}
+.c-h2 small{font-family:var(--px);font-size:13px;font-weight:400;color:var(--sky)}
+.c-emo{display:grid;place-items:center;font-size:30px;background:var(--sun-soft)!important;image-rendering:auto}
+.c-perk{font-style:normal;font-size:15px;font-weight:800;color:var(--red)}
+
+/* ---------- Vibe Pass ---------- */
+.c-passhero{position:relative;overflow:hidden;padding:20px 20px 16px;border:var(--bd);border-radius:20px;background:var(--navy) radial-gradient(rgba(255,255,255,.09) 1px,transparent 1.5px) 0 0/12px 12px;color:#fff;box-shadow:var(--lift)}
+.c-passhero .c-px{margin:0;font-family:var(--px);font-size:11px;letter-spacing:.08em;color:#9fb3e6}
+.c-passhero h1{margin:8px 0 6px;font-family:var(--px);font-size:32px;font-weight:700;line-height:1;color:var(--sun);text-shadow:3px 3px 0 #0d1530;letter-spacing:.02em}
+.c-passhero>p{margin:0;font-size:15.5px;font-weight:700}
+.c-passtag{display:inline-block;margin-top:12px;font-style:normal;font-family:var(--px);font-size:10px;letter-spacing:.08em;color:var(--sun);border:2px dashed var(--sun);border-radius:6px;padding:3px 8px;transform:rotate(-3deg)}
+.c-passfoot{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-top:14px;padding-top:12px;border-top:2px dashed rgba(255,255,255,.28);font-size:13px;color:#c9d3ef}
+.c-passfoot span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.c-passfoot b{color:#fff;white-space:nowrap}
+.c-howto{list-style:none;margin:-6px 0 0;padding:0;display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.c-howto li{display:grid;justify-items:center;gap:4px;text-align:center;font-size:12.5px;font-weight:700;color:var(--ink2);line-height:1.35}
+.c-howto b{width:26px;height:26px;border-radius:8px;border:var(--bd);background:var(--sun-soft);display:grid;place-items:center;font-family:var(--px);font-size:12px}
+.c-plist{list-style:none;margin:0;padding:0;display:grid;gap:14px}
+.c-pcard{background:#fff;border:var(--bd);border-radius:var(--r);box-shadow:var(--lift);overflow:hidden}
+.c-pmain{display:flex;gap:14px;align-items:center;width:100%;padding:12px;border:0;background:none;text-align:left;font:inherit;color:inherit}
+.c-pmain .c-tx{display:grid;gap:1px;min-width:0}
+.c-pmain small{font-size:12.5px;color:var(--sub)}
+.c-pmain .c-menu{font-size:13.5px;color:var(--ink2)}
+.c-pmain b{font-size:16.5px;font-weight:800}
+.c-pmain .c-perk{margin-top:3px}
+.c-fit{justify-self:start;font-style:normal;font-size:12px;font-weight:800;background:var(--sky-soft);color:var(--sky);border-radius:6px;padding:1px 7px;margin-top:4px}
+.c-pacts{display:flex;gap:8px;padding:10px 12px 12px;border-top:1.5px dashed var(--line);background:#fffcf4}
+.c-cpbox{margin-top:14px;display:grid;justify-items:center;gap:10px;text-align:center;padding:22px 16px;border:2px dashed var(--ink);border-radius:var(--r);background:var(--sun-soft)}
+.c-cpbox b{font-size:21px;font-weight:800;line-height:1.35}
+.c-cpcode{font-family:var(--px);font-size:21px;letter-spacing:.06em;background:var(--navy);color:var(--sun);padding:6px 14px;border-radius:10px}
+.c-cpbox small{font-size:13.5px;line-height:1.6;color:var(--sub)}
+.c-coupon .c-btn:disabled{background:var(--card2);box-shadow:none;transform:none}
+
+/* ---------- 홈 ---------- */
+.c-me{display:grid;justify-items:center;text-align:center;gap:4px;padding-top:6px}
+.c-av.xl{width:116px;height:116px;border-radius:24px;border:var(--bd);background-color:var(--sky-soft);box-shadow:var(--lift);margin-bottom:10px}
+.c-me .c-h1{font-size:24px}
+.c-me .c-hash{margin-top:4px;color:var(--sky);font-weight:700;font-size:14px;opacity:1}
+.c-home-links{display:grid;gap:12px}
+.c-hl{display:flex;align-items:center;gap:14px;width:100%;padding:12px 14px;text-align:left;font:inherit;color:inherit;transition:transform .08s,box-shadow .08s}
+.c-hl:active{transform:translateY(2px);box-shadow:0 2px 0 var(--ink)}
+.c-hl .c-rt{flex:1;display:grid;gap:2px;min-width:0}
+.c-hl b{font-size:16.5px;font-weight:800}
+.c-hl small{font-size:13.5px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* ---------- 코스 편집 ---------- */
+.c-edbar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:-6px}
+.c-edbar b{font-size:18px;font-weight:800}
+.c-edbar .c-mini{flex:none}
+.c-tbar{padding:14px 16px;display:grid;gap:10px}
+.c-tnums{display:flex;justify-content:space-between;gap:10px}
+.c-tnums span{display:grid}.c-tnums span+span{text-align:right}
+.c-tnums small{font-size:13px;color:var(--sub)}
+.c-tnums b{font-size:22px;font-weight:800}
+.c-meter{height:14px;border:var(--bd);border-radius:8px;background:var(--card2);overflow:hidden}
+.c-meter i{display:block;height:100%;background:var(--leaf);transition:width .25s}
+.c-tbar p{margin:0;font-size:14.5px;font-weight:700;color:var(--leaf)}
+.c-tbar.bad .c-meter i{background:var(--red)}
+.c-tbar.bad p{color:var(--red)}
+.c-elist{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.c-erow{display:flex;align-items:center;gap:10px;padding:10px 8px 10px 12px;background:#fff;border:var(--bd);border-radius:14px;box-shadow:0 3px 0 var(--ink)}
+.c-erow.bad{border-color:var(--red);background:#fff4f2}
+.c-erow .c-n{position:static;transform:none;flex:none}
+.c-erow .c-tx{flex:1;min-width:0;display:grid;gap:2px;border:0;background:none;padding:0;text-align:left;font:inherit;color:inherit}
+.c-erow b{font-size:15.5px;font-weight:800}
+.c-erow small{font-size:12.5px;color:var(--sub)}
+.c-erow.bad small{color:var(--red)}
+.c-ectl{display:flex;gap:4px;flex:none}
+.c-ectl button{width:34px;height:34px;border:2px solid var(--ink);border-radius:9px;background:#fff;color:var(--ink);display:grid;place-items:center;padding:0}
+.c-ectl button svg{width:14px;height:14px}
+.c-ectl button.del{color:var(--red)}
+.c-ectl button:disabled{opacity:.25}
+.c-addlist{list-style:none;margin:0;padding:2px 12px;background:#fff;border:var(--bd);border-radius:var(--r);box-shadow:var(--lift)}
+.c-addlist li{display:flex;align-items:center;gap:12px;padding:10px 0}
+.c-addlist li+li{border-top:1.5px dashed var(--line)}
+.c-th.sm{width:46px;height:46px;border-radius:10px;font-size:22px}
+.c-addlist .c-tx{flex:1;min-width:0;display:grid;gap:2px}
+.c-addlist b{font-size:15px;font-weight:800}
+.c-addlist small{font-size:12.5px;color:var(--sub)}
+.c-addlist .c-mini{flex:none;height:36px}
+.c-note.warn{background:#fdecea;color:#9c2a21}
+
+/* ---------- Passport ---------- */
+.c-st span.emo{display:grid;place-items:center;font-size:26px;background:var(--sun-soft)}

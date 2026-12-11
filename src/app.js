@@ -168,6 +168,33 @@ V.yeongildae.art='yeongildae_hd';
 const PARTNER=new Set(['n-kkotdwaeji','n-heojeongwoo','f-yeonggwang','n-hewa','n-italybrew','n-minam','f-obremen','n-frank','f-simin','f-hwanyeo']);
 const PERK={food:{en:'10% off for event guests',ko:'행사 참가자 10% 할인'},bar:{en:'First drink 1+1 for event guests',ko:'행사 참가자 첫 잔 1+1'},cafe:{en:'Free size-up for event guests',ko:'행사 참가자 사이즈 업 무료'}};
 const KONAME={yeongildae:'영일대해수욕장',jukdo:'죽도시장'};
+// Vibe Pass 전용 제휴 업체 (쇼핑·체험)
+const EXTRA=[
+ K('x-pado',{kind:'shop',fict:true,emoji:'🛍',stay:25,mood:'calm',zone:'Y',lat:36.0581,lng:129.3787,v:[2,0,2,1],win:()=>[[660,1260]],area:{en:'Yeongildae',ko:'영일대'},
+   name:{en:'Pado Shop',ko:'파도상점'},menu:{en:'Local goods and postcards',ko:'포항 굿즈와 엽서'},hours:{en:'11:00–21:00',ko:'11:00–21:00'},
+   why:{en:'A small shop of Pohang-made goods, postcards and sea-themed gifts near Yeongildae Beach.',ko:'영일대 근처의 작은 가게로, 포항에서 만든 굿즈와 엽서, 바다 소품을 팝니다.'},
+   perk:{en:'10% off + a free pixel postcard',ko:'굿즈 10% 할인 + 픽셀 엽서 증정'}}),
+ K('x-gull',{kind:'shop',fict:true,emoji:'🎁',stay:25,mood:'lively',zone:'D',lat:36.0371,lng:129.3662,v:[0,3,1,0],win:()=>[[540,1200]],area:{en:'Jukdo Market',ko:'죽도시장'},
+   name:{en:'Gull Gift Shop',ko:'갈매기 선물가게'},menu:{en:'Dried seafood gift sets',ko:'건어물·과메기 선물 세트'},hours:{en:'09:00–20:00',ko:'09:00–20:00'},
+   why:{en:'Gift sets of Pohang dried seafood and gwamegi next to Jukdo Market, packed for travel.',ko:'죽도시장 옆에서 포항 건어물과 과메기를 여행용 선물 세트로 포장해 줍니다.'},
+   perk:{en:'5% off gift sets + free packing',ko:'선물 세트 5% 할인 + 무료 포장'}}),
+ K('x-pixel',{kind:'exp',fict:true,emoji:'🎨',stay:45,mood:'calm',zone:'Y',lat:36.0604,lng:129.3772,v:[1,0,3,1],win:()=>[[600,1140]],area:{en:'Yeongildae',ko:'영일대'},
+   name:{en:'Pixel Postcard Studio',ko:'픽셀 엽서 공방'},menu:{en:'Make your own Pohang pixel postcard',ko:'나만의 포항 픽셀 엽서 만들기'},hours:{en:'10:00–19:00',ko:'10:00–19:00'},
+   why:{en:'Draw a pixel-art postcard of Pohang in 40 minutes and send it home.',ko:'40분 동안 포항 풍경을 픽셀 아트 엽서로 그려 집으로 부칠 수 있어요.'},
+   perk:{en:'15% off the class',ko:'체험비 15% 할인'}}),
+ K('x-taste',{kind:'exp',fict:true,emoji:'🐟',stay:45,mood:'lively',zone:'D',group:true,lat:36.0352,lng:129.3681,v:[0,3,2,0],win:()=>[[660,1200]],area:{en:'Jukdo Market',ko:'죽도시장'},
+   name:{en:'Pohang Taste Class',ko:'포항 맛 클래스'},menu:{en:'Gwamegi and mulhoe tasting',ko:'과메기·물회 맛보기'},hours:{en:'11:00–20:00',ko:'11:00–20:00'},
+   why:{en:'A short class on gwamegi and mulhoe, Pohang’s winter and summer dishes, with tasting.',ko:'포항의 겨울 음식 과메기와 여름 음식 물회를 짧게 배우고 맛보는 클래스예요.'},
+   perk:{en:'15% off the class',ko:'체험비 15% 할인'}}),
+ K('x-stretch',{kind:'exp',fict:true,emoji:'🧘',stay:50,mood:'calm',zone:'Y',ocean:true,lat:36.0632,lng:129.3826,v:[3,0,0,3],win:()=>[[540,1080]],area:{en:'Yeongildae',ko:'영일대'},
+   name:{en:'Seaview Stretch Studio',ko:'바다뷰 스트레칭 스튜디오'},menu:{en:'50-min stretch class',ko:'50분 스트레칭 클래스'},hours:{en:'09:00–18:00',ko:'09:00–18:00'},
+   why:{en:'An indoor stretch class looking over Yeongil Bay, good after long sessions.',ko:'영일만이 보이는 실내 스튜디오에서 오래 앉아 있던 몸을 풀어 줍니다.'},
+   perk:{en:'First class 20% off',ko:'첫 수업 20% 할인'}})];
+for(const v of EXTRA){ VENUES.push(v); V[v.id]=v; }
+const isPartner=id=>PARTNER.has(id)||!!(V[id]&&V[id].perk);
+const perkOf=id=>V[id].perk||PERK[V[id].kind];
+const PASS_IDS=[...PARTNER,...EXTRA.map(v=>v.id)].filter(id=>V[id]);
+const catOf=v=>v.kind==='bar'?'food':v.kind;
 const vname=id=>{ const v=V[id]; if(v.name) return tx(v.name); return LANG==='ko'?(KONAME[id]||v.b.nameKo||v.b.name):v.b.name; };
 const vmenu=id=>{ const v=V[id]; if(v.menu) return tx(v.menu); return LANG==='ko'&&v.ko&&v.ko.menu?v.ko.menu:(v.b&&v.b.menu)||''; };
 
@@ -203,11 +230,14 @@ function vscore(v,T,mode,arr,d){ let s=0; const eve=mode==='eve';
   else if(v.kind==='food'){ s=8; const f=v.food||[];
     if(f.includes(T.food)) s+=14; if(T.food==='light'&&(f.includes('familiar')||v.mood==='calm')) s+=8;
     if(T.vibe===1&&(f.includes('seafood')||f.includes('market'))) s+=4;
-    if(T.company==='group'&&v.group) s+=5; if(T.drink&&v.drink&&eve) s+=3; if(v.mood===T.mood) s+=3; }
-  else if(v.kind==='bar'){ s=12; if(v.mood===T.mood) s+=12; if(T.company==='group'&&v.group) s+=6; if(T.company==='solo'&&v.mood==='calm') s+=4; }
+    if(T.company!=='solo'&&v.group) s+=5; if(T.drink&&v.drink&&eve) s+=3; if(v.mood===T.mood) s+=3; }
+  else if(v.kind==='bar'){ s=12; if(v.mood===T.mood) s+=12; if(T.company!=='solo'&&v.group) s+=6; if(T.company==='solo'&&v.mood==='calm') s+=4; }
+  else if(v.kind==='shop'||v.kind==='exp'){ s=(v.v[T.vibe]||0)*6+(v.mood===T.mood?3:0)+(T.company!=='solo'&&v.group?3:0); }
   else { s=6+(T.food==='light'?10:0)+(!T.drink&&eve?8:0)+(v.ocean&&T.vibe===0?4:0)+(v.mood===T.mood?3:0); }
-  if(PARTNER.has(v.id)) s+=2; // 취향 점수가 비슷할 때만 순서가 바뀌는 정도
+  if(isPartner(v.id)) s+=2; // 취향 점수가 비슷할 때만 순서가 바뀌는 정도
   return s; }
+const stayOf=(v,o)=>{ const ext=o.T&&o.T.mood==='calm'&&o.mode!=='eve', k=v.kind; // 느긋하게 고른 다음 날 코스는 더 오래 머문다
+  return k==='sight'?v.stay+(ext?20:0):k==='food'?60:k==='bar'?75:k==='cafe'?(ext?50:35):(v.stay||30); };
 function plan(o){ // o:{mode:'eve'|'day', date, start, end, from, until, travel, T}
   const d=dayInfo(o.date), T=o.T, eve=o.mode==='eve', tEnd=o.until-(eve?10:20), hours=(o.until-o.from)/60;
   const ok=v=>!(v.closed&&v.closed(d));
@@ -219,7 +249,9 @@ function plan(o){ // o:{mode:'eve'|'day', date, start, end, from, until, travel,
     ...(T.drink?pre(VENUES.filter(v=>v.kind==='bar'),4):pre(VENUES.filter(v=>v.kind==='cafe'&&!v.day),4))];
   else { items=[...pre(VENUES.filter(v=>v.kind==='sight'),7),...pre(VENUES.filter(v=>v.kind==='food'&&/L/.test(v.meal)),4),...pre(VENUES.filter(v=>v.kind==='cafe'),3)];
     if(dinnerToo) for(const v of pre(VENUES.filter(v=>v.kind==='food'&&/D/.test(v.meal)&&!v.day),3)) if(!items.includes(v)) items.push(v); }
-  const maxS=eve?(hours<=3?1:hours<=4.5?2:3):(hours<=3.5?2:hours<=5?3:4);
+  const slow=T.mood==='calm'; // STAGE 03: 한두 곳에서 느긋하게 ↔ 여러 곳을 알차게
+  const base=eve?(hours<=3?1:hours<=4.5?2:3):(hours<=3.5?2:hours<=5?3:4);
+  const maxS=eve?base:Math.max(1,base-(slow?1:0)+(!slow&&hours>5.5?1:0)); // 저녁은 시간이 짧아 명소 수는 그대로, 다음 날만 속도에 따라 조절
   const wantX=eve?(T.drink?40:15):(T.food==='light'||!T.drink?10:0); // 술/카페 취향인데 빠지면 감점
   const needMeal=eve?o.from<=1230:(o.from<=780&&o.until>=840);
   let best=null;
@@ -231,7 +263,7 @@ function plan(o){ // o:{mode:'eve'|'day', date, start, end, from, until, travel,
     const hasF=!!(meal&1);
     if(best&&sc+nS*4-trav*0.7+(maxS-nS)*mxS+(nMeals-((meal&1)+(meal>>1&1)))*mxF+(hasX?0:mxX)<best.score) return;
     if(stops.length){ const back=leg(prev,o.end,o.travel), end=t+back.min;
-      if(end<=tEnd){ const tot=sc+nS*4-(trav+back.min)*0.7-wait*0.3-Math.max(0,tEnd-end-45)*(eve?0.1:0.3)-(needMeal&&!hasF?80:0)-(dinnerToo&&!(meal&2)?40:0)-(hasX?0:wantX);
+      if(end<=tEnd){ const tot=sc+nS*4-(trav+back.min)*0.7-wait*0.3-Math.max(0,tEnd-end-(slow?90:45))*(eve?0.1:0.3)-(needMeal&&!hasF?80:0)-(dinnerToo&&!(meal&2)?40:0)-(hasX?0:wantX);
         if(!best||tot>best.score) best={stops:stops.slice(),back,end,score:tot}; } }
     for(const v of items){ if(used.has(v.id)) continue; const k=v.kind, x=k==='bar'||k==='cafe';
       if(k==='sight'&&nS>=maxS) continue; if(x&&hasX) continue; if(x&&needMeal&&!hasF) continue;
@@ -241,7 +273,7 @@ function plan(o){ // o:{mode:'eve'|'day', date, start, end, from, until, travel,
         else if(dinnerToo&&arr>=1050&&!(meal&2)&&/D/.test(v.meal)) bit=2;      // 다음 날 저녁: 17:30 이후
         else continue; }
       let fit=false; for(const [a,b] of v.win(d)){ if(arr<a&&a-arr<=20){ w=a-arr; arr=a; fit=true; break; } if(arr>=a&&arr<=b){ fit=true; break; } } if(!fit) continue;
-      const lv=arr+(k==='sight'?v.stay:k==='food'?60:k==='bar'?75:35);
+      const lv=arr+stayOf(v,o);
       if(lv+leg(v.id,o.end,o.travel).min>tEnd) continue;
       used.add(v.id); stops.push({id:v.id,arr,lv,leg:m,dinner:bit===2});
       dfs(v.id,lv,used,stops,sc+vscore(v,T,o.mode,arr,d),trav+m.min,wait+w,nS+(k==='sight'?1:0),meal|bit,hasX||x);
@@ -249,19 +281,31 @@ function plan(o){ // o:{mode:'eve'|'day', date, start, end, from, until, travel,
   dfs(o.start,o.from,new Set(),[],0,0,0,0,0,false);
   return best; }
 
+// 편집한 코스: 고른 순서대로 실제 이동시간·영업시간·머무는 시간을 다시 계산
+function route(o,ids){ const d=dayInfo(o.date), eve=o.mode==='eve', tEnd=o.until-(eve?10:20);
+  let t=o.from, prev=o.start; const stops=[], closed=[];
+  for(const id of ids){ const v=V[id], m=leg(prev,id,o.travel); let arr=t+m.min, ok=!(v.closed&&v.closed(d));
+    if(ok){ ok=false; for(const [a,b] of (v.win?v.win(d):[[0,1800]])){ if(arr<a){ arr=a; ok=true; break; } if(arr<=b){ ok=true; break; } } }
+    if(!ok) closed.push(id);
+    const lv=arr+stayOf(v,o); stops.push({id,arr,lv,leg:m,dinner:!eve&&v.kind==='food'&&arr>=1050}); t=lv; prev=id; }
+  const back=leg(prev,o.end,o.travel), end=t+back.min;
+  return {stops,back,end,tEnd,over:Math.max(0,end-tEnd),closed,custom:true}; }
+// 새 장소는 전체 시간이 가장 적게 늘어나는 자리에 끼워 넣는다
+function bestInsert(o,ids,id){ let best=null; for(let i=0;i<=ids.length;i++){ const c=[...ids.slice(0,i),id,...ids.slice(i)], r=route(o,c), sc=r.end+r.closed.length*600; if(!best||sc<best.sc) best={c,sc}; } return best.c; }
+
 // ---------- 상태 ----------
 const VIBES=['coastal','taste','kculture','nature'];
-let S={event:EVENT_ID,T:null,mode:null,date:null,start:null,end:null,from:null,until:null,travel:'taxi'};
+let S={event:EVENT_ID,T:null,custom:null,mode:null,date:null,start:null,end:null,from:null,until:null,travel:'taxi'};
 function presets(mode){ const e=EVENTS[S.event];
   if(mode==='eve'){ const p=e?e.evening:{date:isoOf(new Date()),from:1080,until:1320}; return {date:p.date,start:e?e.venue:'stay',end:e?e.hotel:'stay',from:p.from,until:p.until}; }
   const p=e?e.nextday:{date:addDays(isoOf(new Date()),1),from:660,until:1020,start:'stay'}; return {date:p.date,start:p.start,end:'station',from:p.from,until:p.until}; }
 const encT=T=>`${T.vibe}${T.mood[0]}${T.company[0]}${T.drink?1:0}${{seafood:'s',meat:'m',market:'k',light:'l'}[T.food]}`;
-const decT=s=>{ const m=(s||'').match(/^([0-3])([cl])([sg])([01])([smkl])$/); if(!m) return null;
-  return {vibe:+m[1],mood:m[2]==='c'?'calm':'lively',company:m[3]==='s'?'solo':'group',drink:m[4]==='1',food:{s:'seafood',m:'meat',k:'market',l:'light'}[m[5]]}; };
-const enc=()=>`#t=${encT(S.T)}&m=${S.mode}&d=${S.date}&s=${S.start}&e=${S.end}&f=${S.from}&u=${S.until}&v=${S.travel}`;
+const decT=s=>{ const m=(s||'').match(/^([0-3])([cl])([sgmt])([01])([smkl])$/); if(!m) return null;
+  return {vibe:+m[1],mood:m[2]==='c'?'calm':'lively',company:{s:'solo',m:'met',t:'team',g:'team'}[m[3]],drink:m[4]==='1',food:{s:'seafood',m:'meat',k:'market',l:'light'}[m[5]]}; };
+const enc=()=>`#t=${encT(S.T)}&m=${S.mode}&d=${S.date}&s=${S.start}&e=${S.end}&f=${S.from}&u=${S.until}&v=${S.travel}${S.custom?'&c='+S.custom.join('.'):''}`;
 function dec(h){ const q=Object.fromEntries(h.replace(/^#/,'').split('&').map(x=>x.split('='))); const T=decT(q.t);
   if(!T||!/^(eve|day)$/.test(q.m)||!/^\d{4}-\d\d-\d\d$/.test(q.d||'')||!PTS[q.s]||!PTS[q.e]||!(+q.f>0)||!(+q.u>+q.f)) return null;
-  return {T,mode:q.m,date:q.d,start:q.s,end:q.e,from:+q.f,until:+q.u,travel:q.v==='bus'?'bus':'taxi'}; }
+  return {T,mode:q.m,date:q.d,start:q.s,end:q.e,from:+q.f,until:+q.u,travel:q.v==='bus'?'bus':'taxi',custom:q.c!=null?q.c.split('.').filter(id=>V[id]):null}; }
 const qs=()=>{ const p=[]; if(S.event) p.push('event='+S.event); p.push('lang='+LANG); return '?'+p.join('&'); };
 
 // ---------- 소리 ----------
@@ -309,6 +353,15 @@ const I={
  sndOff:'<svg viewBox="0 0 16 16" width="22" height="22" shape-rendering="crispEdges" fill="currentColor"><path d="M1 6h3v4H1zM4 5h2v6H4zM6 3h2v10H6zM10 5h2v2h-2zM14 5h2v2h-2zM12 7h2v2h-2zM10 9h2v2h-2zM14 9h2v2h-2z"/></svg>',
  x:'<svg viewBox="0 0 16 16" width="18" height="18" shape-rendering="crispEdges" fill="currentColor"><path d="M2 2h3v3H2zM5 5h2v2H5zM7 7h2v2H7zM9 5h2v2H9zM11 2h3v3h-3zM5 9h2v2H5zM2 11h3v3H2zM9 9h2v2H9zM11 11h3v3h-3z"/></svg>',
  check:'<svg viewBox="0 0 16 16" width="14" height="14" shape-rendering="crispEdges" fill="currentColor"><path d="M12 3h2v2h-2zM10 5h2v2h-2zM8 7h2v2H8zM6 9h2v2H6zM4 11h2v2H4zM2 7h2v2H2zM4 9h2v2H4z"/></svg>'};
+Object.assign(I,{
+ up:'<svg viewBox="0 0 16 16" width="16" height="16" shape-rendering="crispEdges" fill="currentColor"><path d="M7 2h2v2h2v2h2v2H9v6H7V8H3V6h2V4h2z"/></svg>',
+ dn:'<svg viewBox="0 0 16 16" width="16" height="16" shape-rendering="crispEdges" fill="currentColor"><path d="M7 2h2v6h4v2h-2v2H9v2H7v-2H5v-2H3V8h4z"/></svg>'});
+const NI={home:'<svg viewBox="0 0 16 16" shape-rendering="crispEdges"><path d="M7 1h2v1h1v1h1v1h1v1h1v1h1v2h-1v7H9v-4H7v4H3V8H2V6h1V5h1V4h1V3h1V2h1z"/></svg>',
+ journey:'<svg viewBox="0 0 16 16" shape-rendering="crispEdges"><path fill-rule="evenodd" d="M5 1h6v1h1v1h1v5h-1v2h-1v2h-1v2H9v1H7v-1H6v-2H5v-2H4V8H3V3h1V2h1zm2 3v3h2V4z"/></svg>',
+ pass:'<svg viewBox="0 0 16 16" shape-rendering="crispEdges"><path fill-rule="evenodd" d="M1 3h14v4h-1v2h1v4H1V9h1V7H1zm9 1v1h1V4zm0 3v2h1V7zm0 4v1h1v-1z"/></svg>',
+ passport:'<svg viewBox="0 0 16 16" shape-rendering="crispEdges"><path fill-rule="evenodd" d="M3 1h10v14H3zm2 2v1h6V3zm1 3v1H5v3h1v1h4v-1h1V7h-1V6z"/></svg>'};
+const nav=cur=>`<nav class="c-nav" aria-label="${L('Main menu','메인 메뉴')}">${[['home',L('Home','홈')],['journey',L('Journey','여행 코스')],['pass','Vibe Pass'],['passport',L('Passport','패스포트')]].map(([k,w])=>`<button type="button" data-nav="${k}" class="${cur===k?'on':''}"${cur===k?' aria-current="page"':''}>${NI[k]}<span>${w}</span></button>`).join('')}</nav>`;
+const goNav=k=>{ SND.play('click'); track('nav',{to:k}); if(k==='home') (S.T?renderHome():renderStart()); else if(k==='journey') (S.T?renderCourse(true):renderSetup(true)); else if(k==='pass') renderPass(); else renderPassport(); window.scrollTo({top:0}); };
 const sndIsOn=()=>!/OFF/.test((document.querySelector('.snd:not(.lang)')||{}).textContent||'');
 const FLOW=[['🗓',{en:'Set your time',ko:'일정 정하기'},{en:'Tonight or the day after, and where you leave from',ko:'오늘 저녁인지 다음 날인지, 어디서 출발하는지'}],
   ['💬',{en:'Answer 4 questions',ko:'질문 4개에 답하기'},{en:'What you like, who you are with, what to eat',ko:'좋아하는 것, 동행, 먹고 싶은 음식'}],
@@ -317,7 +370,7 @@ const FLOW=[['🗓',{en:'Set your time',ko:'일정 정하기'},{en:'Tonight or t
 const evRow=(e,id,attr)=>`<button class="c-row-btn" ${attr}><span class="c-tile">${e?(e.real?'🎫':'🧪'):'✏️'}</span><span class="c-rt"><b>${e?esc(tx(e.name)):L('Another event','다른 행사')}${e&&!e.real?` <em class="c-fic">${L('Example','예시')}</em>`:''}</b><small>${e?esc(tx(e.sched)):L('I will set the time and place myself','시간과 장소를 직접 정할게요')}</small></span><span class="c-chev">${I.chev}</span></button>`;
 // 첫 화면: 앱 온보딩. 위는 포항에 막 도착한 픽셀 장면(간판에 WELCOME TO POHANG), 아래는 올라온 시트에 제목·시작 버튼
 function renderStart(){ rerender=renderStart; const e=EVENTS[S.event];
-  app.innerHTML=`<section class="cl c-start">${topbar(false,'')}
+  app.innerHTML=`<section class="cl c-start has-nav">${topbar(false,'')}
     <div class="c-scn" aria-hidden="true">
       <div class="c-scn-art" style="background-image:${url('bg_start')}"><span class="c-sg-a">✦ WELCOME TO ✦</span><span class="c-sg-b">POHANG</span></div>
       <span class="c-scn-trav" style="background-image:${url('c_back_view')}"></span>
@@ -328,7 +381,7 @@ function renderStart(){ rerender=renderStart; const e=EVENTS[S.event];
       <p class="c-lead">${L('Tonight or the day after, we plan a course that fits your free time.','오늘 저녁이든 다음 날이든, 남는 시간에 딱 맞는 코스를 짜 드려요.')}</p>
       <button class="c-btn" id="go">${e?L('Start my trip','포항 여행 시작'):L('Choose my event','내 행사 고르기')}</button>
       <button class="c-st-about" id="ab">${L('How it works','어떻게 이용하나요?')}</button>
-    </div></section>`;
+    </div>${nav('home')}</section>`;
   $('go').onclick=()=>{SND.play('click');SND.startMusic();track('start',{event:S.event||'none'}); e?renderSetup(true):renderEvents();};
   $('ab').onclick=()=>{ SND.play('open'); const ov=document.createElement('div'); ov.className='c-ov';
     ov.innerHTML=`<div class="c-sheet c-about" role="dialog" aria-modal="true" aria-labelledby="abt"><div class="c-shbody">
@@ -352,25 +405,26 @@ function renderEvents(){ rerender=renderEvents;
 
 // ---------- STEP 01: Discover Your Vibe ----------
 const QS=[
-  {key:'vibe',scene:'bg_ocean',text:{en:'What are you most excited\nto explore in Pohang?',ko:'포항에서 가장 해 보고 싶은 건\n무엇인가요?'},opts:[
-    {v:0,e:'🌊',t:{en:'The sea and the views',ko:'바다와 풍경'},s:{en:'Beaches, coastal roads, night lights.',ko:'해변, 해안 도로, 야경'}},
-    {v:1,e:'🍲',t:{en:'Local food',ko:'현지 음식'},s:{en:'Markets and the dishes Pohang is known for.',ko:'시장과 포항 대표 음식'}},
-    {v:2,e:'🏯',t:{en:'Local stories',ko:'포항 이야기'},s:{en:'Steel city history, art and old streets.',ko:'철강 도시의 역사, 미술, 옛 거리'}},
-    {v:3,e:'🌿',t:{en:'Nature and quiet',ko:'자연과 여유'},s:{en:'Forest walks and calm places.',ko:'숲길과 조용한 곳'}}]},
-  {key:'mood',scene:'bg_coast',text:{eve:{en:'After a long event day,\nwhat kind of mood?',ko:'행사가 끝난 뒤엔\n어떤 분위기가 좋아요?'},day:{en:'For your day in Pohang,\nwhat kind of mood?',ko:'포항에서 보내는 하루,\n어떤 분위기가 좋아요?'}},opts:[
-    {v:'calm',e:'🍃',t:{en:'Calm and quiet',ko:'조용하고 차분하게'},s:{en:'Somewhere to slow down and talk.',ko:'천천히 쉬면서 이야기 나누기'}},
-    {v:'lively',e:'🎉',t:{en:'Lively and fun',ko:'활기차고 신나게'},s:{en:'Busy places with local energy.',ko:'북적이는 현지 분위기'}}]},
-  {key:'company',scene:'bg_start',text:{en:'Who are you going with?',ko:'누구와 함께 가나요?'},opts:[
-    {v:'solo',e:'🧍',t:{en:'On my own',ko:'혼자'},s:{en:'Easy places for one.',ko:'혼자 가기 편한 곳'}},
-    {v:'group',e:'👥',t:{en:'With colleagues',ko:'동료들과'},s:{en:'Places that work for a group.',ko:'여럿이 가기 좋은 곳'}}]},
-  {key:'drink',eveOnly:true,scene:'bg_coast',text:{en:'A drink in the evening?',ko:'저녁에 술 한잔할까요?'},opts:[
-    {v:true,e:'🍻',t:{en:'Yes, a drink sounds good',ko:'좋아요, 한잔해요'},s:{en:'Pubs, pojangmacha, izakaya, cocktails.',ko:'호프, 포차, 이자카야, 칵테일바'}},
-    {v:false,e:'☕',t:{en:'No drinks for me',ko:'술은 괜찮아요'},s:{en:'Cafés and desserts instead.',ko:'대신 카페와 디저트'}}]},
-  {key:'food',scene:'bg_market',text:{eve:{en:'What would you like\nfor dinner?',ko:'저녁으로 무엇을\n먹고 싶나요?'},day:{en:'What would you like\nfor lunch?',ko:'점심으로 무엇을\n먹고 싶나요?'}},opts:[
+  {key:'vibe',scene:'bg_ocean',text:{en:'The event is over! How do you want to spend your time in Pohang?',ko:'행사 일정을 모두 마쳤다! 포항에서 어떤 시간을 보내고 싶어?'},opts:[
+    {v:0,e:'🌊',t:{en:'Recharge by the sea',ko:'바다를 바라보며 재충전'},s:{en:'Beaches, coastal walks, sea views.',ko:'해변 산책, 바다가 보이는 곳'}},
+    {v:1,e:'🦀',t:{en:'Food you only get in Pohang',ko:'포항에서만 맛볼 수 있는 음식'},s:{en:'Mulhoe, snow crab, the fish market.',ko:'물회, 대게, 죽도시장'}},
+    {v:2,e:'🏭',t:{en:'Pohang’s science, industry and history',ko:'포항의 과학·산업·역사 이야기'},s:{en:'The steel city, Space Walk, old streets.',ko:'철강 도시, 스페이스워크, 옛 거리'}},
+    {v:3,e:'🌿',t:{en:'A quiet walk in nature',ko:'자연 속에서 조용히 산책'},s:{en:'Forest paths and calm places.',ko:'숲길과 한적한 곳'}}]},
+  {key:'company',scene:'bg_start',text:{en:'Who are you going with?',ko:'누구와 함께야?'},opts:[
+    {v:'solo',e:'🎧',t:{en:'Just me',ko:'혼자, 나만의 시간'},s:{en:'Easy places to enjoy alone.',ko:'혼자서도 편한 곳'}},
+    {v:'met',e:'🤝',t:{en:'People I met at the event',ko:'행사에서 만난 사람들과'},s:{en:'Places that make it easy to talk.',ko:'이야기 나누기 좋은 곳'}},
+    {v:'team',e:'👥',t:{en:'My team or colleagues',ko:'함께 온 팀·동료와'},s:{en:'Places that work for a group.',ko:'여럿이 가기 좋은 곳'}}]},
+  {key:'mood',scene:'bg_coast',text:{en:'Free time! How do you want to use it?',ko:'자유시간이 생겼다! 어떻게 보낼까?'},opts:[
+    {v:'calm',e:'🍃',t:{en:'Slowly, at one or two places',ko:'한두 곳에서 느긋하게'},s:{en:'Fewer stops, more time at each.',ko:'적게 가고, 오래 머물기'}},
+    {v:'lively',e:'⚡',t:{en:'See as much as I can',ko:'여러 명소를 알차게'},s:{en:'More stops, lively places.',ko:'더 많이, 더 활기차게'}}]},
+  {key:'food',scene:'bg_market',text:{eve:{en:'Dinner after the event. What sounds good?',ko:'행사 끝나고 첫 저녁, 뭘 먹을까?'},day:{en:'Lunch in Pohang. What sounds good?',ko:'포항에서의 점심, 뭘 먹을까?'}},opts:[
     {v:'seafood',e:'🐟',t:{en:'Fresh seafood',ko:'싱싱한 해산물'},s:{en:'Mulhoe, snow crab, sashimi.',ko:'물회, 대게, 회'}},
     {v:'meat',e:'🥩',t:{en:'Korean BBQ',ko:'고기 구이'},s:{en:'Grilled pork, ribs and more.',ko:'삼겹살, 갈비 등'}},
-    {v:'market',e:'🍢',t:{en:'Market food',ko:'시장 음식'},s:{en:'Eat where the locals eat.',ko:'현지인이 가는 시장 식당'}},
-    {v:'light',e:'🥗',t:{en:'Something simple',ko:'가볍게'},s:{en:'A simple meal and a café.',ko:'간단한 식사와 카페'}}]}
+    {v:'market',e:'🍢',t:{en:'Where locals eat',ko:'현지인이 가는 시장 맛집'},s:{en:'Market restaurants.',ko:'시장 골목 식당'}},
+    {v:'light',e:'🥗',t:{en:'Something light',ko:'가볍게 먹고 카페로'},s:{en:'A simple meal and a café.',ko:'간단한 식사와 카페'}}]},
+  {key:'drink',eveOnly:true,scene:'bg_coast',text:{en:'An after-party drink?',ko:'네트워킹 뒤풀이, 한잔할까?'},opts:[
+    {v:true,e:'🍻',t:{en:'Yes, let’s have a drink',ko:'좋아, 한잔하자'},s:{en:'Pubs, pojangmacha, cocktail bars.',ko:'호프, 포차, 칵테일바'}},
+    {v:false,e:'☕',t:{en:'Café and dessert instead',ko:'술 대신 카페와 디저트'},s:{en:'A calm place to talk.',ko:'차분하게 이야기하기'}}]}
 ];
 let ans={};
 const qList=()=>QS.filter(q=>!q.eveOnly||S.mode==='eve');
@@ -379,7 +433,7 @@ function renderQ(i){ rerender=()=>renderQ(i); const QL=qList(), q=QL[i], n=QL.le
   app.innerHTML=`<section class="cl">${topbar(true,'')}
     <div class="c-prog" role="progressbar" aria-valuemin="1" aria-valuemax="${n}" aria-valuenow="${i+1}"><i style="width:${(i+1)/n*100}%"></i></div>
     <div class="c-body">
-      <div class="c-intro"><p class="c-eyebrow">${L(`Question ${i+1} of ${n}`,`질문 ${i+1} / ${n}`)}</p>
+      <div class="c-intro"><p class="c-eyebrow c-stage">STAGE ${String(i+1).padStart(2,'0')} <span>/ ${String(n).padStart(2,'0')}</span></p>
       <h1 class="c-h1">${esc(qText(q)).replace(/\n/g,' ')}</h1></div>
       <div class="c-scene" style="background-image:${url(q.scene)}" aria-hidden="true"></div>
       <div class="c-opts" role="radiogroup">${q.opts.map((o,k)=>{ const on=ans[q.key]===o.v; return `<button class="c-opt${on?' on':''}" role="radio" aria-checked="${on}" data-k="${k}"><span class="c-tile">${o.e}</span><span class="c-rt"><b>${esc(tx(o.t))}</b><small>${esc(tx(o.s))}</small></span><span class="c-radio">${I.check}</span></button>`;}).join('')}</div>
@@ -395,8 +449,35 @@ const TYPEART={coastal:'c_coastal_dreamer',nature:'c_sunrise_chaser',taste:'c_lo
 const TYPEKO={coastal:{name:'바다 몽상가',tag:'바다와 탁 트인 풍경, 느긋한 산책을 좋아해요.'},taste:{name:'로컬 미식가',tag:'무엇을 먹을지가 여행의 중심이에요.'},kculture:{name:'K-컬처 탐험가',tag:'화면에서 본 한국과 그 뒤의 이야기를 찾아요.'},nature:{name:'자연 탐험가',tag:'맑은 공기와 숲길, 조용한 풍경에서 쉬어요.'}};
 const typeOf=T=>TYPES.find(t=>t.id===VIBES[T.vibe]);
 const tname=t=>LANG==='ko'?TYPEKO[t.id].name:t.name.toUpperCase();
-const chipsOf=T=>[T.mood==='calm'?L('Calm','차분하게'):L('Lively','활기차게'),T.company==='solo'?L('Solo','혼자'):L('With colleagues','동료와'),...(S.mode==='eve'?[T.drink?L('A drink','술 한잔'):L('No drinks','술 없이')]:[]),
+const chipsOf=T=>[T.mood==='calm'?L('Slow','느긋하게'):L('Packed','알차게'),{solo:L('Solo','혼자'),met:L('New friends','새인연과'),team:L('With my team','동료와')}[T.company],...(S.mode==='eve'?[T.drink?L('A drink','술 한잔'):L('No drinks','술 없이')]:[]),
   {seafood:L('Seafood','해산물'),meat:L('BBQ','고기'),market:L('Market food','시장 음식'),light:L('Simple meal','가볍게')}[T.food]];
+// 맞춤 유형: 관심사 × 일행·속도
+const MTYPE=[{en:'Wave Recharger',ko:'파도 충전러'},{en:'Local Taste Hunter',ko:'로컬 미식 헌터'},{en:'Insight Explorer',ko:'인사이트 탐험가'},{en:'Forest Healer',ko:'숲길 힐러'}];
+const MMOD={solo:{calm:{en:'Slow & solo',ko:'혼자 느긋한'},lively:{en:'Solo & busy',ko:'혼자서도 알찬'}},met:{calm:{en:'Cozy with new friends',ko:'새 인연과 오붓한'},lively:{en:'Out with new friends',ko:'새 인연과 신나는'}},team:{calm:{en:'Easygoing team',ko:'동료와 느긋한'},lively:{en:'Full-day team',ko:'동료와 알찬'}}};
+const jo=(w,a,b)=>{ const c=String(w).trim().charCodeAt(String(w).trim().length-1); return c>=0xAC00&&c<=0xD7A3&&(c-0xAC00)%28?a:b; }; // 받침에 따라 을/를
+const mtitle=T=>LANG==='ko'?`${tx(MMOD[T.company][T.mood])} ${tx(MTYPE[T.vibe])}`:`${tx(MTYPE[T.vibe])} · ${tx(MMOD[T.company][T.mood])}`;
+const VIBEWHY=[{en:'sea view to recharge',ko:'바다 보며 재충전'},{en:'Pohang food',ko:'포항 대표 맛'},{en:'science, industry & history',ko:'과학·산업·역사'},{en:'quiet nature',ko:'조용한 자연'}];
+const FOODW={seafood:{en:'seafood',ko:'해산물'},meat:{en:'Korean BBQ',ko:'고기 구이'},market:{en:'market food',ko:'시장 맛집'},light:{en:'something light',ko:'가벼운 식사'}};
+function pointsOf(r){ if(!r) return []; const T=S.T, eve=S.mode==='eve', st=r.stops.map(s=>({...s,v:V[s.id]}));
+  const sights=st.filter(x=>x.v.kind==='sight'), fit=sights.filter(x=>(x.v.v[T.vibe]||0)>=2||(T.vibe===0&&x.v.ocean));
+  const menu=x=>vmenu(x.id).replace(/\s*\(.*?\)/g,'');
+  const food=st.find(x=>x.v.kind==='food'), bar=st.find(x=>x.v.kind==='bar'), cafe=st.find(x=>x.v.kind==='cafe');
+  const nm=x=>esc(vname(x.id)), list=a=>a.map(nm).join(', ');
+  const out=[];
+  const VL=[[L('You wanted to recharge by the sea','바다를 보며 재충전하고 싶다고 해서'),L('sea-view places','바다가 보이는 곳')],[L('You came for Pohang’s food','포항에서만 맛볼 음식을 원해서'),L('food-focused stops','맛집 중심 장소')],[L('You wanted Pohang’s science, industry and history','포항의 과학·산업·역사를 보고 싶다고 해서'),L('places with Pohang’s story','포항의 이야기가 담긴 곳')],[L('You wanted a quiet walk','조용히 걷고 싶다고 해서'),L('calm nature spots','한적한 자연 속 장소')]][T.vibe];
+  if(fit.length) out.push(['🎯',L(`${VL[0]}, so we added ${fit.length} ${VL[1]}: ${list(fit)}.`,`${VL[0]} ${VL[1]} ${fit.length}곳을 넣었어요: ${list(fit)}.`)]);
+  else if(T.vibe!==1&&eve) out.push(['🎯',L('Most of these places close early in the evening. The day-after course has more of them.','이런 곳은 저녁에 일찍 문을 닫는 곳이 많아요. 다음 날 코스에서 더 많이 만날 수 있어요.')]);
+  if(!fit.length&&T.vibe===1&&food) out.push(['🎯',L(`${VL[0]}, so the course is built around ${nm(food)}.`,`${VL[0]} ${nm(food)}${jo(vname(food.id),'을','를')} 중심으로 짰어요.`)]);
+  const CO={solo:L('Easy to enjoy alone','혼자서도 편하게 즐길 수 있는 곳'),met:L('Easy to talk with people you just met','처음 만난 사람들과도 이야기 나누기 좋은 곳'),team:L('Room for the whole group','여럿이 함께 가기 좋은 곳')}[T.company];
+  const PA=T.mood==='calm'?L(`only ${sights.length} sight${sights.length===1?'':'s'} so you can linger`,`명소는 ${sights.length}곳만 넣고 한 곳에 오래 머물도록 여유 있게 짰어요`):L(`${sights.length} sights packed into your free time`,`명소 ${sights.length}곳을 자유시간 안에 알차게 넣었어요`);
+  out.push([T.company==='solo'?'🎧':T.company==='met'?'🤝':'👥',L(`${CO}: ${PA}.`,`${CO} 위주로, ${PA}.`)]);
+  const ate=food&&(V[food.id].food||[]).includes(T.food);
+  if(food&&!ate) out.push(['🍽',L(`No ${tx(FOODW[T.food])} place fits this time and route, so ${eve?'dinner':'lunch'} is at ${nm(food)} (${esc(menu(food))}).`,`이 시간·동선에 맞는 ${tx(FOODW[T.food])} 식당이 없어서 ${eve?'저녁':'점심'}은 ${nm(food)}에서 ${esc(menu(food))}${jo(menu(food),'을','를')} 먹어요.`)]);
+  if(ate) out.push(['🍽',L(`You picked ${tx(FOODW[T.food])}: ${eve?'dinner':'lunch'} at ${nm(food)} (${esc(menu(food))}).`,`${tx(FOODW[T.food])}${jo(tx(FOODW[T.food]),'을','를')} 골라서 ${eve?'저녁':'점심'}은 ${nm(food)}에서 ${esc(menu(food))}${jo(menu(food),'을','를')} 먹어요.`)]);
+  if(eve&&T.drink&&bar) out.push(['🍻',L(`After-party drink at ${nm(bar)}.`,`네트워킹 뒤풀이는 ${nm(bar)}에서 한잔해요.`)]);
+  else if(cafe) out.push(['☕',L(`Wrap up with a coffee at ${nm(cafe)}.`,`마무리는 ${nm(cafe)}에서 커피 한잔.`)]);
+  return out; }
+
 // ---------- 깔끔한 화면 공통 (일정·코스·스탬프·혜택) ----------
 // 퀴즈와 시작 화면은 레트로 게임 느낌을 유지하고, 정보를 보는 화면은 카드형으로 단순하게 보여 준다.
 document.body.classList.add('clean');
@@ -421,7 +502,7 @@ function bindForm(after){
   app.querySelectorAll('.c-form select').forEach(el=>el.onchange=()=>{ const k=el.dataset.k; S[k]=(k==='from'||k==='until')?+el.value:el.value; if(S.until<=S.from+60) S.until=S.from+180; SND.play('pick'); track('adjust',{k}); after(); });
   app.querySelectorAll('[data-travel]').forEach(b=>b.onclick=()=>{ S.travel=b.dataset.travel; SND.play('pick'); track('adjust',{k:'travel'}); after(); }); }
 const topbar=(back,title)=>(document.body.classList.add('clean'),'')+`<header class="c-top">${back?`<button class="c-ib" id="cbk" aria-label="${L('Back','뒤로')}">${I.back}</button>`:`<span class="c-logo"><i aria-hidden="true"></i>Pohang Vibe</span>`}<b class="c-ttl">${title}</b><span class="c-acts"><button type="button" class="c-txtbtn" data-act="lang">${LANG==='ko'?'EN':'한국어'}</button><button type="button" class="c-ib" data-act="snd" aria-label="${L('Sound','소리')}" aria-pressed="${sndIsOn()}">${sndIsOn()?I.sndOn:I.sndOff}</button></span></header>`;
-app.addEventListener('click',ev=>{ const b=ev.target.closest('[data-act]'); if(!b) return;
+app.addEventListener('click',ev=>{ const n=ev.target.closest('[data-nav]'); if(n){ goNav(n.dataset.nav); return; } const b=ev.target.closest('[data-act]'); if(!b) return;
   if(b.dataset.act==='lang') langBtn.click(); else { document.querySelector('.snd:not(.lang)').click(); b.innerHTML=sndIsOn()?I.sndOn:I.sndOff; b.setAttribute('aria-pressed',String(sndIsOn())); } });
 const evLine=()=>{ const e=EVENTS[S.event]; return e?`<p class="c-eyebrow">${esc(tx(e.name))}</p>`:''; };
 
@@ -451,50 +532,53 @@ const stampKey=()=>'pvm-stamps-'+(S.event||'none');
 const getStamps=()=>{ try{ return JSON.parse(localStorage.getItem(stampKey())||'[]'); }catch(e){ return []; } };
 const setStamps=a=>{ try{ localStorage.setItem(stampKey(),JSON.stringify(a)); }catch(e){} };
 let tab='course', adjustOpen=false;
-function renderCourse(fresh){ rerender=()=>renderCourse(false); if(fresh){ tab='course'; adjustOpen=false; }
-  try{history.replaceState(null,'',qs()+enc())}catch(e){}
-  let r=plan(S), switched=false; if(S.travel==='bus'){ const rt=plan({...S,travel:'taxi'}); if(rt&&(!r||rt.score-r.score>40)){ r=rt; switched=true; } } // 버스로 식사·핵심 장소를 못 넣으면 택시 코스로
+function renderCourse(fresh){ rerender=()=>renderCourse(false); if(fresh){ adjustOpen=false; editing=false; }
+  try{history.replaceState(null,'',qs()+enc()); localStorage.setItem('pvm-last',enc());}catch(e){}
+  const {r,switched}=currentRoute();
   const t=typeOf(S.T), eve=S.mode==='eve';
   const fare=r?r.stops.reduce((a,s)=>a+s.leg.fare,0)+r.back.fare:0;
   const heroArt=r?(r.stops.map(s=>V[s.id]).find(v=>v.kind==='sight'&&/^p_|yeongildae_hd/.test(v.art||''))||{}).art:null;
-  const body=tab==='course'?courseBody(r,switched):tab==='stamps'?stampBody(r):benefitBody(r);
-  app.innerHTML=`<section class="cl">${topbar(true,eve?L('Tonight’s course','오늘 저녁 코스'):L('Day-after course','다음 날 코스'))}
+  const body=courseBody(r,switched);
+  app.innerHTML=`<section class="cl has-nav">${topbar(true,eve?L('Tonight’s course','오늘 저녁 코스'):L('Day-after course','다음 날 코스'))}
     <div class="c-body">
       <div class="c-hero" style="background-image:${url(heroArt||'bg_coast')}"><div class="c-hero-in">
         <span class="c-av" style="background-image:${url(TYPEART[t.id])}" aria-hidden="true"></span>
-        <div><p class="c-heyebrow">${esc(t.name)}</p><h1>${r?r.stops.slice(0,3).map(s=>esc(vname(s.id))).join(' · ')+(r.stops.length>3?' …':''):L('No course yet','코스 없음')}</h1>
+        <div><p class="c-heyebrow">${esc(mtitle(S.T))}</p><h1>${r?r.stops.slice(0,3).map(s=>esc(vname(s.id))).join(' · ')+(r.stops.length>3?' …':''):L('No course yet','코스 없음')}</h1>
         <p class="c-hash">${chipsOf(S.T).map(c=>'#'+esc(c.replace(/\s+/g,''))).join(' ')}</p></div></div>
         <span class="c-badge">${dayLabel(S.date)} ${hm(S.from)}–${r?hm(r.end):hm(S.until)}</span></div>
       ${r?`<div class="c-stats"><div><small>${L('Stops','방문')}</small><b>${r.stops.length}${L('','곳')}</b></div><div><small>${L('Total time','총 소요')}</small><b>${Math.round((r.end-S.from)/6)/10}${L('h','시간')}</b></div><div><small>${L('Travel cost','교통비')}</small><b>${won(fare)}</b></div></div>`:''}
-      <div class="c-tabs" role="tablist">${[['course',L('Course','코스')],['stamps',L('Stamps','스탬프')],['benefits',L('Benefits','혜택')]].map(([k,w])=>`<button role="tab" aria-selected="${tab===k}" class="${tab===k?'on':''}" data-tab="${k}">${w}</button>`).join('')}</div>
+      ${r&&!editing&&!S.custom?`<div class="c-card c-points"><p class="c-glabel">${L('Why this course fits you','나에게 맞춘 포인트')}</p><ul>${pointsOf(r).map(([ic,t])=>`<li><span>${ic}</span><p>${t}</p></li>`).join('')}</ul></div>`:''}
+      ${r?`<div class="c-edbar"><b>${editing?L('Editing my course','코스 편집 중'):S.custom?L('My custom journey','나만의 코스'):L('Recommended course','추천 코스')}</b>${editing?'':`<button class="c-mini sub" id="ed">✏️ ${L('Edit course','코스 편집')}</button>`}</div>`:''}
       ${body}
       <div class="c-links"><button id="re">${L('Retake the test','취향 다시 고르기')}</button><button id="sw">${eve?L('See the day-after course','다음 날 코스 보기'):L('See tonight’s course','오늘 저녁 코스 보기')}</button><button id="ag">${L('Start over','처음으로')}</button></div>
     </div>
-    <div class="c-cta"><button class="c-btn" id="sh">${L('Share this course','코스 공유하기')}</button><p class="toast" id="toast" role="status"></p></div></section>`;
+    <div class="c-cta">${editing?`<button class="c-btn" id="edn">${L('Done editing','편집 완료')}</button>`:`<button class="c-btn" id="sh">${L('Share this course','코스 공유하기')}</button>`}<p class="toast" id="toast" role="status"></p></div>${nav('journey')}</section>`;
   bindCourse(r);
   if(fresh) window.scrollTo({top:0}); }
 function whyLine(v){ const T=S.T, out=[];
-  if(v.kind==='sight'&&(v.v[T.vibe]||0)>=2) out.push(L('fits your type','내 유형'));
-  if(v.mood===T.mood) out.push(T.mood==='calm'?L('calm','차분함'):L('lively','활기참'));
-  if(T.company==='group'&&v.group) out.push(L('good for groups','단체 OK'));
-  if(v.kind==='food'&&(v.food||[]).includes(T.food)) out.push(L('your food pick','고른 메뉴'));
+  if(v.kind==='sight'&&(v.v[T.vibe]||0)>=2) out.push(tx(VIBEWHY[T.vibe]));
+  if(v.mood===T.mood) out.push(T.mood==='calm'?L('quiet','한적함'):L('lively','활기참'));
+  if(T.company!=='solo'&&v.group) out.push(T.company==='met'?L('easy to talk','대화하기 좋음'):L('good for groups','단체 OK')); if(T.company==='solo'&&v.mood==='calm'&&v.kind!=='sight') out.push(L('fine alone','혼자도 편함'));
+  if(v.kind==='food'&&(v.food||[]).includes(T.food)) out.push(L(`your pick: ${tx(FOODW[T.food])}`,`고른 메뉴: ${tx(FOODW[T.food])}`));
   if(v.ocean) out.push(L('sea view','바다 전망'));
   if(S.mode==='eve'&&v.night) out.push(L('night view','야경'));
   return out.length?`<span class="c-why">${out.map(esc).join(' · ')}</span>`:''; }
 function courseBody(r,switched){ const eve=S.mode==='eve';
   const adjust=`<div class="c-card c-adj"><button class="c-adj-h" id="adj" aria-expanded="${adjustOpen}"><span>${dayLabel(S.date)} · ${hm(S.from)}–${hm(S.until)}<small>${esc(tx(PTS[S.start].name))} → ${esc(tx(PTS[S.end].name))} · ${S.travel==='bus'?L('bus','버스'):L('taxi','택시')}</small></span><em>${adjustOpen?L('Close','닫기'):L('Change','변경')}</em></button>${adjustOpen?formRows():''}</div>`;
+  if(editing&&r) return adjust+editBody(r);
   if(!r) return adjust+`<p class="c-empty">${L('This time is too short for a good course from here. Try leaving earlier or staying longer.','이 시간으로는 알맞은 코스를 만들기 어려워요. 더 일찍 출발하거나 시간을 늘려 보세요.')}</p>`;
-  const TAG={sight:L('Sight','명소'),food:eve?L('Dinner','저녁'):L('Lunch','점심'),bar:L('Drinks','한잔'),cafe:L('Café','카페')};
+  const TAG={shop:L('Shopping','쇼핑'),exp:L('Experience','체험'),sight:L('Sight','명소'),food:eve?L('Dinner','저녁'):L('Lunch','점심'),bar:L('Drinks','한잔'),cafe:L('Café','카페')};
   const st=PTS[S.start], en=PTS[S.end], early=S.until-r.end;
   const move=m=>`<li class="c-move">${esc(legText(m).replace(/ — .*$/,''))}</li>`;
   return `${adjust}
+    ${r.custom&&(r.over||r.closed.length)?`<p class="c-note warn">${r.over?L(`This course runs ${r.over} min over your free time.`,`이 코스는 여행 가능 시간을 ${r.over}분 넘겨요.`):L('Some places are closed at this time.','이 시간에 문을 닫는 곳이 있어요.')}</p>`:''}
     ${switched?`<p class="c-note">${L('The bus takes too long for this time, so this course uses taxis.','이 시간에는 버스로 다니기 어려워서 택시 코스로 바꿨어요.')}</p>`:''}
     <ol class="c-tl">
       <li class="c-end"><b>${hm(S.from)}</b><span>${esc(tx(st.name))} ${L('· start','출발')}</span></li>
       ${r.stops.map((s,i)=>{ const v=V[s.id]; return `${move(s.leg)}<li class="c-stop"><button data-p="${s.id}">
         <span class="c-n">${i+1}</span><span class="c-th" style="background-image:${url(v.art||'ic_wave')}" aria-hidden="true"></span>
         <span class="c-tx"><small>${hm(s.arr)} · ${s.dinner?L('Dinner','저녁'):TAG[v.kind]}${v.kind!=='sight'?' · '+esc(vmenu(s.id)):''}</small>
-        <b>${esc(vname(s.id))}${PARTNER.has(s.id)?` <i class="c-pt">${L('Partner','제휴')}</i>`:''}</b>${whyLine(v)}</span><span class="c-chev" aria-hidden="true">${I.chev}</span></button></li>`;}).join('')}
+        <b>${esc(vname(s.id))}${isPartner(s.id)?` <i class="c-pt">${L('Partner','제휴')}</i>`:''}</b>${whyLine(v)}</span><span class="c-chev" aria-hidden="true">${I.chev}</span></button></li>`;}).join('')}
       ${move(r.back)}
       <li class="c-end"><b>${hm(r.end)}</b><span>${esc(tx(en.name))} ${eve?L(`· ${early} min to spare`,`도착 · ${early}분 여유`):L(`· ${hm(S.until)} departure`,`도착 · ${hm(S.until)} 출발`)}</span></li></ol>
     ${!eve&&early>90?`<p class="c-note">${L(`You arrive ${early} min early. Rest at a café nearby, or start later.`,`${early}분 일찍 도착해요. 근처 카페에서 쉬거나 출발 시각을 늦춰 보세요.`)}</p>`:''}`; }
@@ -505,7 +589,7 @@ function stampBody(r){ const got=getStamps(), ids=r?r.stops.map(s=>s.id):[];
       <b>${esc(vname(id))}</b>${on?`<small>✓ ${L('Stamped','적립')}</small>`:`<button class="scan" data-id="${id}">${L('Scan QR','QR 찍기')}</button>`}</div>`;}).join('')}</div>
     <div class="c-card c-char"><span class="c-av lg" style="background-image:${url(TYPEART[typeOf(S.T).id])}" aria-hidden="true"></span>
       <div><b>${L('My character','내 캐릭터')} <small>${got.length}/${SKINS.length}</small></b><p>${SKINS.map((s,i)=>`<em class="${i<got.length?'on':''}" title="${esc(tx(s.n))}">${i<got.length?s.e:'·'}</em>`).join('')}</p></div></div>`; }
-function benefitBody(r){ const got=getStamps().length, ids=r?r.stops.map(s=>s.id).filter(id=>PARTNER.has(id)):[];
+function benefitBody(r){ const got=getStamps().length, ids=r?r.stops.map(s=>s.id).filter(id=>isPartner(id)):[];
   const tiers=[[1,{en:'Welcome drink at a partner café',ko:'제휴 카페 웰컴 음료'}],[3,{en:'Pohang local goods voucher',ko:'포항 로컬 굿즈 교환권'}],[5,{en:'Coupon pack for your next visit',ko:'재방문 쿠폰 팩'}]];
   return `<h2 class="c-h2">${L('Partner perks in your course','내 코스의 제휴 혜택')}</h2>
     ${ids.length?`<div class="c-card c-list">${ids.map(id=>`<div><b>${esc(vname(id))}</b><span>${esc(tx(PERK[V[id].kind]))}</span></div>`).join('')}</div>`:`<p class="c-fine">${L('No partner places in this course yet.','이번 코스에는 제휴 매장이 없어요.')}</p>`}
@@ -523,15 +607,152 @@ function bindCourse(r){
   if($('rs')) $('rs').onclick=()=>{ setStamps([]); SND.play('back'); renderCourse(false); };
   if($('pk')) $('pk').onclick=()=>{ SND.play('result'); const c=$('pkc'); c.innerHTML=`<b>PV-${(S.event||'GUEST').slice(0,4).toUpperCase()}-${Math.floor(1000+Math.random()*9000)}</b><small>${L('Show this at partner places','제휴 매장에서 보여 주세요')}</small>`; c.hidden=false; track('guest_code',{event:S.event||'none'}); };
   $('cbk').onclick=()=>{ SND.play('back'); renderSetup(false); };
-  $('re').onclick=()=>{ SND.play('click'); ans={}; renderQ(0); };
-  $('sw').onclick=()=>{ SND.play('click'); const m=S.mode==='eve'?'day':'eve'; Object.assign(S,{mode:m},presets(m)); track('mode',{mode:m,event:S.event||'none'});
+  if($('ed')) $('ed').onclick=()=>{ SND.play('click'); startCustom(); editing=true; track('edit_start'); renderCourse(false); };
+  if($('edn')) $('edn').onclick=()=>{ SND.play('result'); editing=false; track('edit_done',{n:S.custom.length}); renderCourse(false); window.scrollTo({top:0}); };
+  const mv=(i,j)=>{ const c=S.custom; [c[i],c[j]]=[c[j],c[i]]; SND.play('pick'); renderCourse(false); };
+  app.querySelectorAll('[data-up]').forEach(b=>b.onclick=()=>mv(+b.dataset.up,+b.dataset.up-1));
+  app.querySelectorAll('[data-dn]').forEach(b=>b.onclick=()=>mv(+b.dataset.dn,+b.dataset.dn+1));
+  app.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{ const id=S.custom.splice(+b.dataset.del,1)[0]; SND.play('back'); track('course_remove',{item_id:id}); renderCourse(false); });
+  app.querySelectorAll('[data-ad]').forEach(b=>b.onclick=()=>{ const id=b.dataset.ad; S.custom=bestInsert(S,S.custom,id); SND.play('stamp'); track('course_add',{item_id:id,from:'edit',partner:isPartner(id)}); renderCourse(false); });
+  app.querySelectorAll('[data-ac]').forEach(b=>b.onclick=()=>{ addTab=b.dataset.ac; SND.play('click'); renderCourse(false); });
+  app.querySelectorAll('.c-erow [data-p]').forEach(b=>b.onclick=()=>openPlace(b.dataset.p));
+  if($('rst')) $('rst').onclick=()=>{ S.custom=null; startCustom(); SND.play('back'); track('edit_reset'); renderCourse(false); };
+  $('re').onclick=()=>{ SND.play('click'); ans={}; S.custom=null; renderQ(0); };
+  $('sw').onclick=()=>{ SND.play('click'); S.custom=null; const m=S.mode==='eve'?'day':'eve'; Object.assign(S,{mode:m},presets(m)); track('mode',{mode:m,event:S.event||'none'});
     if(m==='eve'&&!('drink' in ans)){ ans={...S.T}; delete ans.drink; renderQ(qList().findIndex(q=>q.key==='drink')); } // 다음 날 테스트에선 술 질문을 안 했으므로 그것만 묻는다
     else renderCourse(true); };
-  $('ag').onclick=()=>{ SND.play('click'); try{history.replaceState(null,'',location.pathname+location.search)}catch(e){} ans={}; S.T=null; renderStart(); };
-  $('sh').onclick=async()=>{ SND.play('click'); const link=SITE_URL+qs()+enc(); const text=L('My Pohang course: ','나의 포항 코스: ')+(r?r.stops.map(s=>vname(s.id)).join(' → '):'');
+  $('ag').onclick=startOver;
+  if($('sh')) $('sh').onclick=async()=>{ SND.play('click'); const link=SITE_URL+qs()+enc(); const text=L('My Pohang course: ','나의 포항 코스: ')+(r?r.stops.map(s=>vname(s.id)).join(' → '):'');
     track('share',{event:S.event||'none'});
     if(navigator.share){ try{ await navigator.share({title:"What's Your Pohang Vibe? · Event guests",text,url:link}); return; }catch(e){ if(e&&e.name==='AbortError') return; } }
     try{ await navigator.clipboard.writeText(text+'\n'+link); $('toast').textContent=L('Link copied!','링크를 복사했어요!'); }catch(e){ $('toast').textContent=link; } }; }
+
+// ---------- 코스 편집 ----------
+let editing=false, addTab='rec';
+function currentRoute(){ if(S.custom) return {r:route(S,S.custom),switched:false};
+  let r=plan(S), switched=false; if(S.travel==='bus'){ const rt=plan({...S,travel:'taxi'}); if(rt&&(!r||rt.score-r.score>40)){ r=rt; switched=true; } } // 버스로 식사·핵심 장소를 못 넣으면 택시 코스로
+  return {r,switched}; }
+const startCustom=()=>{ if(!S.custom){ const {r,switched}=currentRoute(); if(switched) S.travel='taxi'; S.custom=r?r.stops.map(s=>s.id):[]; } };
+const startOver=()=>{ SND.play('click'); try{ history.replaceState(null,'',location.pathname+location.search); localStorage.removeItem('pvm-last'); }catch(e){} ans={}; S.T=null; S.custom=null; renderStart(); };
+const KINDL=()=>({sight:L('Sight','명소'),food:L('Restaurant','식당'),bar:L('Bar','술집'),cafe:L('Café','카페'),shop:L('Shopping','쇼핑'),exp:L('Experience','체험')});
+const thumb=(v,cls)=>v.fict||!v.art?`<span class="c-th c-emo ${cls||''}" aria-hidden="true">${v.emoji||'📍'}</span>`:`<span class="c-th ${cls||''}" style="background-image:${url(v.art)}" aria-hidden="true"></span>`;
+function editBody(r){ const d=dayInfo(S.date), eve=S.mode==='eve', ids=r.stops.map(s=>s.id), KD=KINDL();
+  const avail=r.tEnd-S.from, used=r.end-S.from, over=r.over, pct=Math.max(4,Math.min(100,Math.round(used/avail*100)));
+  const rows=r.stops.map((s,i)=>{ const v=V[s.id], cl=r.closed.includes(s.id);
+    return `<li class="c-erow${cl?' bad':''}"><span class="c-n">${i+1}</span><button class="c-tx" data-p="${s.id}"><b>${esc(vname(s.id))}</b><small>${hm(s.arr)} · ${s.lv-s.arr}${L(' min','분')} · ${KD[v.kind]}${isPartner(s.id)?' · '+L('Partner','제휴'):''}${cl?' · '+L('closed then','이 시간엔 문 닫음'):''}</small></button>
+      <span class="c-ectl"><button data-up="${i}" ${i?'':'disabled'} aria-label="${L('Move up','위로')}">${I.up}</button><button data-dn="${i}" ${i<ids.length-1?'':'disabled'} aria-label="${L('Move down','아래로')}">${I.dn}</button><button class="del" data-del="${i}" aria-label="${L('Remove','빼기')}">${I.x}</button></span></li>`; }).join('');
+  const pts=[S.start,S.end,...ids].map(ptOf), near=v=>Math.min(...pts.map(p=>hv(p,v)));
+  const openIn=v=>!(v.closed&&v.closed(d))&&(v.win?v.win(d):[[0,1800]]).some(([a,b])=>a<S.until-40&&b>S.from+20);
+  const pool=VENUES.filter(v=>!ids.includes(v.id)&&v.lat&&openIn(v)&&!(eve&&v.day)&&(eve||v.kind!=='bar'||S.until>=1140)&&(addTab==='partner'?isPartner(v.id):addTab==='sight'?v.kind==='sight':true));
+  const cands=pool.map(v=>({v,dist:near(v),sc:vscore(v,S.T,S.mode,S.from+120,d)+(isPartner(v.id)?4:0)})).map(x=>({...x,sc:x.sc-x.dist*4})).sort((a,b)=>b.sc-a.sc).slice(0,8);
+  const msg=over?L(`${over} min over. Remove a place or stay later.`,`${over}분 넘쳐요. 장소를 빼거나 돌아갈 시각을 늦춰 보세요.`)
+    :r.closed.length?L('Some places are closed at that time. Try another order.','그 시간에 문을 닫는 곳이 있어요. 순서를 바꿔 보세요.')
+    :L(`Fits your free time · ${avail-used} min to spare`,`여행 가능 시간 안에 들어와요 · ${avail-used}분 여유`);
+  return `<div class="c-card c-tbar${over||r.closed.length?' bad':''}">
+      <div class="c-tnums"><span><small>${L('Free time','여행 가능 시간')}</small><b>${avail}${L(' min','분')}</b></span><span><small>${L('Course time','예상 코스 소요')}</small><b>${used}${L(' min','분')}</b></span></div>
+      <div class="c-meter"><i style="width:${pct}%"></i></div><p>${msg}</p></div>
+    ${ids.length?`<ol class="c-elist">${rows}</ol>`:`<p class="c-empty">${L('Your course is empty. Add places below.','코스가 비었어요. 아래에서 장소를 추가해 보세요.')}</p>`}
+    <h2 class="c-h2">${L('Add another place','다른 장소 추가하기')}</h2>
+    <div class="c-chips sm">${[['rec',L('For you','추천')],['partner',L('Partners','제휴 업체')],['sight',L('Sights','명소')]].map(([k,w])=>`<button type="button" data-ac="${k}" class="${addTab===k?'on':''}" aria-pressed="${addTab===k}">${w}</button>`).join('')}</div>
+    ${cands.length?`<ul class="c-addlist">${cands.map(({v,dist})=>`<li>${thumb(v,'sm')}<span class="c-tx"><b>${esc(vname(v.id))}</b><small>${stayOf(v,S)}${L(' min','분')} · ${isPartner(v.id)?L('Partner','제휴 업체'):KD[v.kind]} · ${L(`${dist.toFixed(1)} km away`,`${dist.toFixed(1)}km`)}</small></span><button class="c-mini sub" data-ad="${v.id}">+ ${L('Add','추가')}</button></li>`).join('')}</ul>`:`<p class="c-empty">${L('Nothing else open at this time.','이 시간에 더 갈 수 있는 곳이 없어요.')}</p>`}
+    <button class="c-btn sub" id="rst">${L('Reset to the recommended course','추천 코스로 되돌리기')}</button>`; }
+
+// ---------- 홈: 나의 캐릭터 ----------
+function renderHome(){ if(!S.T) return renderStart(); rerender=renderHome; const t=typeOf(S.T), {r}=currentRoute();
+  app.innerHTML=`<section class="cl has-nav">${topbar(false,'')}
+    <div class="c-body">
+      <div class="c-me"><span class="c-av xl" style="background-image:${url(TYPEART[t.id])}" aria-hidden="true"></span>
+        <p class="c-eyebrow">${L('My character','나의 캐릭터')}</p><h1 class="c-h1">${esc(mtitle(S.T))}</h1>
+        <p class="c-hash">${chipsOf(S.T).map(c=>'#'+esc(c.replace(/\s+/g,''))).join(' ')}</p></div>
+      <div class="c-stats"><div><small>${L('Course','코스')}</small><b>${r?r.stops.length:0}${L('','곳')}</b></div><div><small>${L('Stamps','스탬프')}</small><b>${getStamps().length}${L('','개')}</b></div><div><small>${L('Coupons','쿠폰')}</small><b>${getCoupons().length}${L('','장')}</b></div></div>
+      <div class="c-home-links">
+        <button class="c-card c-hl" data-nav="journey"><span class="c-tile">🗺</span><span class="c-rt"><b>${L('My Journey','내 여행 코스')}</b><small>${r&&r.stops.length?r.stops.slice(0,3).map(s=>esc(vname(s.id))).join(' · '):L('Plan a course','코스 만들기')}</small></span><span class="c-chev" aria-hidden="true">${I.chev}</span></button>
+        <button class="c-card c-hl" data-nav="pass"><span class="c-tile">🎟</span><span class="c-rt"><b>Vibe Pass</b><small>${L(`${PASS_IDS.length} local perks for event guests`,`행사 참가자 전용 로컬 혜택 ${PASS_IDS.length}곳`)}</small></span><span class="c-chev" aria-hidden="true">${I.chev}</span></button>
+        <button class="c-card c-hl" data-nav="passport"><span class="c-tile">📮</span><span class="c-rt"><b>${L('Passport','패스포트')}</b><small>${L('Stamps and rewards','방문 스탬프와 리워드')}</small></span><span class="c-chev" aria-hidden="true">${I.chev}</span></button>
+      </div>
+      <div class="c-links"><button id="re">${L('Retake the test','취향 다시 테스트')}</button><button id="ag">${L('Start over','처음으로')}</button></div>
+    </div>${nav('home')}</section>`;
+  $('re').onclick=()=>{ SND.play('click'); ans={}; S.custom=null; renderQ(0); };
+  $('ag').onclick=startOver; }
+
+// ---------- Vibe Pass: 행사 참가자 전용 전체 제휴 혜택 ----------
+let passCat='all', passFit=false;
+const getCoupons=()=>{ try{ return JSON.parse(localStorage.getItem('pvm-coupons')||'[]'); }catch(e){ return []; } };
+const setCoupons=a=>{ try{ localStorage.setItem('pvm-coupons',JSON.stringify(a)); }catch(e){} };
+function fitScore(v,T){ if(!T) return 0; let s=0;
+  if(v.kind==='food'){ if((v.food||[]).includes(T.food)) s+=3; if(T.vibe===1) s+=1; }
+  else if(v.kind==='bar') s+=T.drink?3:0;
+  else if(v.kind==='cafe'){ if(T.food==='light'||!T.drink) s+=2; if(T.vibe===0&&v.ocean) s+=2; }
+  else s+=(v.v[T.vibe]||0);
+  if(v.mood===T.mood) s+=1; if(T.company!=='solo'&&v.group) s+=1; return s; }
+const FITMIN=3, fits=v=>!!S.T&&fitScore(v,S.T)>=FITMIN;
+const evVenue=()=>{ const e=EVENTS[S.event]; return e?e.venue:'stay'; };
+const distTxt=id=>{ const m=leg(evVenue(),id,'taxi'); return m.kind==='walk'?L(`${m.min} min walk`,`도보 ${m.min}분`):L(`${hv(ptOf(evVenue()),V[id]).toFixed(1)} km`,`${hv(ptOf(evVenue()),V[id]).toFixed(1)}km`); };
+const CATL=()=>({cafe:L('Café','카페'),food:L('Food & drinks','맛집'),shop:L('Shopping','쇼핑'),exp:L('Experience','체험')});
+function renderPass(){ rerender=renderPass; const T=S.T, cps=getCoupons(), e=EVENTS[S.event], CL=CATL();
+  const inC=new Set(T?((currentRoute().r||{stops:[]}).stops.map(s=>s.id)):[]);
+  let list=PASS_IDS.map(id=>V[id]).filter(v=>passCat==='all'||catOf(v)===passCat).map(v=>({v,f:fits(v),d:hv(ptOf(evVenue()),v)}));
+  if(T&&passFit) list=list.filter(x=>x.f);
+  list.sort((a,b)=>(b.f-a.f)||a.d-b.d); // 취향에 맞는 곳을 먼저, 그다음 가까운 순
+  const card=({v,f})=>{ const id=v.id, got=cps.includes(id);
+    return `<li class="c-pcard"><button class="c-pmain" data-p="${id}">${thumb(v)}
+      <span class="c-tx"><small>${CL[catOf(v)]} · ${L('from the venue','행사장에서')} ${distTxt(id)}</small><b>${esc(vname(id))}</b><small class="c-menu">${esc(vmenu(id))}</small><em class="c-perk">${esc(tx(perkOf(id)))}</em>${f?`<i class="c-fit">✦ ${L('Fits my vibe','내 취향')}</i>`:''}</span></button>
+      <div class="c-pacts"><button class="c-mini${got?' on':''}" data-cp="${id}">${got?L('View coupon','쿠폰 보기'):L('Get coupon','쿠폰 받기')}</button>${T?(inC.has(id)?`<span class="c-mini ghost">✓ ${L('In my course','코스에 있음')}</span>`:`<button class="c-mini sub" data-add="${id}">+ ${L('Add to course','코스에 추가')}</button>`):''}</div></li>`; };
+  app.innerHTML=`<section class="cl has-nav">${topbar(false,'')}
+    <div class="c-body">
+      <div class="c-passhero"><p class="c-px">POHANG VIBE · MICE EDITION</p><h1>VIBE PASS</h1><p>${L('Local perks just for event guests','행사 참가자만을 위한 포항 로컬 혜택')}</p>
+        <i class="c-passtag">MICE SPECIAL PASS</i>
+        <div class="c-passfoot"><span>${e?esc(tx(e.name)):''}</span><b>${L(`${PASS_IDS.length} places · ${cps.length} coupon${cps.length===1?'':'s'}`,`가맹점 ${PASS_IDS.length}곳 · 내 쿠폰 ${cps.length}장`)}</b></div></div>
+      <ol class="c-howto"><li><b>1</b>${L('Pick a place','가게 고르기')}</li><li><b>2</b>${L('Get the coupon','쿠폰 받기')}</li><li><b>3</b>${L('Show it at the counter','계산할 때 보여 주기')}</li></ol>
+      <div class="c-chips" role="tablist">${[['all',L('All','전체')],...Object.entries(CL)].map(([k,w])=>`<button type="button" role="tab" aria-selected="${passCat===k}" class="${passCat===k?'on':''}" data-cat="${k}">${w}</button>`).join('')}</div>
+      <label class="c-toggle${T?'':' off'}"><input type="checkbox" id="pf"${T&&passFit?' checked':''}${T?'':' disabled'}><span class="c-sw" aria-hidden="true"></span><span>${L('Only perks that fit my vibe','내 취향에 맞는 혜택만 보기')}${T?'':`<small>${L('Take the vibe test to turn this on','취향 테스트를 하면 켤 수 있어요')}</small>`}</span></label>
+      ${list.length?`<ul class="c-plist">${list.map(card).join('')}</ul>`:`<p class="c-empty">${L('No perks match. Try another category.','조건에 맞는 혜택이 없어요. 다른 카테고리를 골라 보세요.')}</p>`}
+      ${T?'':`<button class="c-btn sub" data-nav="journey">${L('Find my vibe and get a course','취향 테스트하고 코스 받기')}</button>`}
+    </div>${nav('pass')}</section>`;
+  app.querySelectorAll('[data-cat]').forEach(b=>b.onclick=()=>{ passCat=b.dataset.cat; SND.play('click'); track('pass_cat',{cat:passCat}); renderPass(); });
+  if($('pf')) $('pf').onchange=ev=>{ passFit=ev.target.checked; SND.play('pick'); track('pass_fit',{on:passFit}); renderPass(); };
+  app.querySelectorAll('.c-pmain').forEach(b=>b.onclick=()=>openPlace(b.dataset.p));
+  app.querySelectorAll('[data-cp]').forEach(b=>b.onclick=()=>openCoupon(b.dataset.cp));
+  app.querySelectorAll('[data-add]').forEach(b=>b.onclick=()=>{ const id=b.dataset.add; startCustom(); if(!S.custom.includes(id)) S.custom=bestInsert(S,S.custom,id);
+    SND.play('stamp'); track('course_add',{item_id:id,from:'pass',fit:fits(V[id])}); renderCourse(true); editing=true; renderCourse(false); window.scrollTo({top:0}); }); }
+function openCoupon(id){ const v=V[id], a=getCoupons(), isNew=!a.includes(id), e=EVENTS[S.event];
+  if(isNew){ a.push(id); setCoupons(a); track('coupon',{item_id:id,cat:catOf(v),fit:fits(v),event:S.event||'none'}); }
+  SND.play(isNew?'result':'open');
+  const code='PV-'+(S.event||'GUEST').slice(0,4).toUpperCase()+'-'+(1000+[...id].reduce((h,c)=>(h*31+c.charCodeAt(0))%9000,7));
+  const ov=document.createElement('div'); ov.className='c-ov';
+  const draw=()=>{ const st=getStamps().includes(id);
+    ov.innerHTML=`<div class="c-sheet c-coupon" role="dialog" aria-modal="true" aria-labelledby="cpt"><div class="c-shbody">
+      <p class="c-eyebrow">VIBE PASS · ${CATL()[catOf(v)]}</p><h2 id="cpt">${esc(vname(id))}</h2>
+      <div class="c-cpbox"><b>${esc(tx(perkOf(id)))}</b><span class="c-cpcode">${code}</span><small>${L('Just show this screen to the staff when you pay.','계산할 때 직원에게 이 화면만 보여 주면 할인 끝!')}${e?`<br>${L('Valid until','사용 기한')} ${dayLabel(e.nextday.date)}`:''}</small></div></div>
+      <div class="c-shbtns"><button class="c-btn sub" id="cpx">${L('Close','닫기')}</button><button class="c-btn" id="cps"${st?' disabled':''}>${st?'✓ '+L('Stamped','스탬프 받음'):L('I visited · get stamp','방문 인증 · 스탬프')}</button></div></div>`;
+    ov.querySelector('#cpx').onclick=close;
+    ov.querySelector('#cps').onclick=()=>{ const s2=getStamps(); if(!s2.includes(id)) s2.push(id); setStamps(s2); SND.play('stamp');
+      track('stamp',{item_id:id,from:'pass',fit:fits(v),event:S.event||'none'}); draw(); }; };
+  const close=()=>{ SND.play('back'); ov.remove(); document.body.classList.remove('c-lock'); document.removeEventListener('keydown',key); rerender(); }, key=ev=>{ if(ev.key==='Escape') close(); };
+  draw(); ov.onclick=ev=>{ if(ev.target===ov) close(); }; document.addEventListener('keydown',key);
+  document.body.appendChild(ov); document.body.classList.add('c-lock'); ov.querySelector('#cpx').focus(); }
+
+// ---------- Passport: 방문 기록 ----------
+function renderPassport(){ rerender=renderPassport; const got=getStamps(), ids=S.T?((currentRoute().r||{stops:[]}).stops.map(s=>s.id)):[];
+  const free=got.filter(id=>!ids.includes(id)&&V[id]), done=ids.filter(id=>got.includes(id)).length;
+  const tile=id=>{ const on=got.includes(id), v=V[id]; return `<div class="c-st${on?' on':''}">${v.fict||!v.art?`<span class="emo">${v.emoji||'📍'}</span>`:`<span style="background-image:${url(v.art)}"></span>`}<b>${esc(vname(id))}</b>${on?`<small>✓ ${L('Stamped','적립')}</small>`:`<button class="scan" data-id="${id}">${L('Scan QR','QR 찍기')}</button>`}</div>`; };
+  const tiers=[[1,{en:'Welcome drink at a partner café',ko:'제휴 카페 웰컴 음료'}],[3,{en:'Pohang local goods voucher',ko:'포항 로컬 굿즈 교환권'}],[5,{en:'Coupon pack for your next visit',ko:'재방문 쿠폰 팩'}]];
+  app.innerHTML=`<section class="cl has-nav">${topbar(false,'')}
+    <div class="c-body">
+      <div class="c-intro"><p class="c-eyebrow c-stage">VIBE PASSPORT</p><h1 class="c-h1">${L('My visit log','나의 방문 기록')}</h1></div>
+      <div class="c-card c-char"><span class="c-av lg" style="background-image:${url(S.T?TYPEART[typeOf(S.T).id]:'c_back_view')}" aria-hidden="true"></span>
+        <div><b>${L('Character skins','캐릭터 스킨')} <small>${Math.min(got.length,SKINS.length)}/${SKINS.length}</small></b><p>${SKINS.map((s,i)=>`<em class="${i<got.length?'on':''}" title="${esc(tx(s.n))}">${i<got.length?s.e:'·'}</em>`).join('')}</p></div></div>
+      <h2 class="c-h2">${L('Course missions','추천 미션')}${ids.length?`<small>${done}/${ids.length}</small>`:''}</h2>
+      ${ids.length?`<div class="c-stamps">${ids.map(tile).join('')}</div>`:`<p class="c-empty">${L('Take the vibe test to get missions.','취향 테스트를 하면 추천 미션이 생겨요.')}</p>`}
+      <h2 class="c-h2">${L('Free visits','자유 방문')}${free.length?`<small>${free.length}</small>`:''}</h2>
+      ${free.length?`<div class="c-stamps">${free.map(tile).join('')}</div>`:''}
+      <p class="c-lead">${L('Scan the QR at any Vibe Pass place to collect a stamp, even if it is not in your course.','코스에 없는 곳이어도 Vibe Pass 가맹점에서 QR을 찍으면 스탬프가 쌓여요.')}</p>
+      <button class="c-btn sub" data-nav="pass">${L('Browse Vibe Pass places','Vibe Pass 가맹점 보기')}</button>
+      <h2 class="c-h2">${L('Stamp rewards','스탬프 리워드')}</h2>
+      <div class="c-card c-list">${tiers.map(([n,w])=>`<div class="${got.length>=n?'on':'off'}"><b>${L(`${n} stamp${n>1?'s':''}`,`스탬프 ${n}개`)}</b><span>${esc(tx(w))}</span>${got.length>=n?`<em>${L('Unlocked','획득')}</em>`:''}</div>`).join('')}</div>
+    </div>${nav('passport')}</section>`;
+  app.querySelectorAll('.scan').forEach(b=>b.onclick=()=>{ const a=getStamps(), id=b.dataset.id; if(!a.includes(id)) a.push(id); setStamps(a); SND.play('stamp');
+    track('stamp',{item_id:id,from:'passport',in_course:ids.includes(id),fit:V[id]?fits(V[id]):false,event:S.event||'none'}); renderPassport(); }); }
 
 // ---------- 장소 상세 ----------
 const IC={clock:'<svg viewBox="0 0 16 16"><path fill="#1d2747" d="M5 1h6v1h2v2h1v8h-1v2h-2v1H5v-1H3v-2H2V4h1V2h2zm1 2v1H4v8h2v1h4v-1h2V4h-2V3zm1 1h2v4h2v2H7z"/></svg>',
@@ -549,28 +770,32 @@ function openPlace(id){ const v=V[id], b=v.b||{}, ko=LANG==='ko'; SND.play('open
   const rating=v.rating||(b.rating&&String(b.rating).match(/[\d.]+ \(\d+\)/)||[''])[0]||(typeof b.rating==='string'?b.rating:'');
   const row=(ic,label,val)=>val?`<div class="c-irow"><span class="c-iic">${ic}</span><div><small>${label}</small><p>${val}</p></div></div>`:'';
   const rt=String(rating||'').match(/([\d.]+) on Kakao Map \((\d[\d,]*) reviews?\)/); const rateTxt=rt?L(`${rt[1]} · ${rt[2]} reviews`,`${rt[1]}점 · 리뷰 ${rt[2]}개`):rating;
-  const KIND={sight:L('Sight','명소'),food:L('Restaurant','식당'),bar:L('Bar','술집'),cafe:L('Café','카페')};
+  const KIND={shop:L('Shopping','쇼핑'),exp:L('Experience','체험'),sight:L('Sight','명소'),food:L('Restaurant','식당'),bar:L('Bar','술집'),cafe:L('Café','카페')};
   const ov=document.createElement('div'); ov.className='c-ov';
   ov.innerHTML=`<div class="c-sheet" role="dialog" aria-modal="true" aria-labelledby="mt">
     <div class="c-shimg${photo?'':' art'}" style="background-image:${photo?`url('${photo.src}')`:url(v.art||'ic_wave')}"><button class="c-ib c-close" aria-label="${L('Close','닫기')}">${I.x}</button></div>
     ${photo?`<p class="c-cap">${esc(photo.credit)} · ${esc(photo.license)}</p>`:''}
     <div class="c-shbody">
-      <p class="c-eyebrow">${KIND[v.kind]||''}${PARTNER.has(id)?` <em class="c-pt">${L('Partner','제휴')}</em>`:''}</p>
+      <p class="c-eyebrow">${KIND[v.kind]||''}${isPartner(id)?` <em class="c-pt">${L('Partner','제휴')}</em>`:''}</p>
       <h2 id="mt">${esc(vname(id))}</h2><p class="c-alt">${esc(ko?(v.name?v.name.en:b.name):(v.name?v.name.ko:b.nameKo))}</p>
       ${why?`<p class="c-desc">${esc(why)}</p>`:''}
       <div class="c-info">
         ${v.kind!=='sight'?row('🍽',L('What to order','추천 메뉴'),esc(vmenu(id))):''}
         ${row('⭐',L('Kakao Map rating','카카오맵 평점'),esc(rateTxt))}
         ${row('🕒',L('Hours','영업시간'),esc(hours))}
+        ${v.area?row('📍',L('Area','위치'),esc(tx(v.area))):''}
+        ${isPartner(id)?row('🎟','Vibe Pass',`<b class="c-perk">${esc(tx(perkOf(id)))}</b>`):''}
       </div>
       ${phrase?`<div class="c-phrase"><small>${L('Useful Korean','이럴 때 이렇게 말해요')}</small><b>“${esc(phrase.ko)}”</b><span>${esc(phrase.romanized)} · ${esc(phrase.en)}</span></div>`:''}
     </div>
-    <div class="c-shbtns"><a class="c-btn sub" href="https://map.naver.com/p/search/${q}" target="_blank" rel="noopener">${L('Naver Map','네이버 지도')}</a><a class="c-btn" href="${kakao}" target="_blank" rel="noopener">${L('Open in Kakao Map','카카오맵에서 보기')}</a></div></div>`;
+    ${v.fict?`<div class="c-shbtns one"><button class="c-btn" id="mcp">${L('Get coupon','쿠폰 받기')}</button></div>`:`<div class="c-shbtns"><a class="c-btn sub" href="https://map.naver.com/p/search/${q}" target="_blank" rel="noopener">${L('Naver Map','네이버 지도')}</a><a class="c-btn" href="${kakao}" target="_blank" rel="noopener">${L('Open in Kakao Map','카카오맵에서 보기')}</a></div>`}</div>`;
   const close=()=>{SND.play('back');ov.remove();document.body.classList.remove('c-lock');document.removeEventListener('keydown',key)}, key=ev=>{if(ev.key==='Escape')close()};
   ov.onclick=ev=>{if(ev.target===ov)close()}; ov.querySelector('.c-close').onclick=close; document.addEventListener('keydown',key);
-  document.body.appendChild(ov); document.body.classList.add('c-lock'); ov.querySelector('.c-close').focus(); }
+  document.body.appendChild(ov); document.body.classList.add('c-lock'); ov.querySelector('.c-close').focus();
+  if(v.fict) ov.querySelector('#mcp').onclick=()=>{ close(); openCoupon(id); }; }
 
 // ---------- 시작 ----------
-const s0=dec(location.hash); if(s0){ Object.assign(S,s0); renderCourse(true); } else renderStart();
+const s0=dec(location.hash); let s1=null; if(!s0){ try{ s1=dec(localStorage.getItem('pvm-last')||''); }catch(e){} }
+if(s0){ Object.assign(S,s0); renderCourse(true); } else if(s1){ Object.assign(S,s1); renderHome(); } else renderStart();
 window.__pvm={plan,S,V,VENUES,EVENTS,PTS,presets,leg,vscore};
 })();
