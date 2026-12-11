@@ -241,3 +241,4 @@ body.clean .game{max-width:480px;margin:0 auto;padding:0;border:0;min-height:100
 .c-ticket b{flex:0 1 auto;min-width:0}
 .c-ticket>*{flex-shrink:0}.c-ticket>b{flex-shrink:1}
 .c-start{position:relative}
+.c-ticket{margin:0}

@@ -681,6 +681,7 @@ body.clean .game{max-width:480px;margin:0 auto;padding:0;border:0;min-height:100
 .c-ticket b{flex:0 1 auto;min-width:0}
 .c-ticket>*{flex-shrink:0}.c-ticket>b{flex-shrink:1}
 .c-start{position:relative}
+.c-ticket{margin:0}
 </style>
 
 <script>(function(){function fz(){var s=Math.min(innerWidth/900,innerHeight/760);var z=s>1.05?Math.min(s,3):1;document.documentElement.style.setProperty('--z',String(Math.round(z*1000)/1000));}fz();addEventListener('resize',fz);})();</script>
@@ -747,7 +748,7 @@ const EVENTS={
     evening:{date:'2027-03-10',from:1080,until:1320,recommended:true,note:{en:'Sessions end at 17:30 every day.',ko:'세션은 매일 17:30에 끝나요.'}},
     nextday:{date:'2027-03-13',from:660,start:'lahan',until:1020,note:{en:'The conference ends on Friday. Stay Saturday and look around after check-out.',ko:'금요일에 끝나는 행사예요. 토요일 체크아웃 후 둘러보고 돌아가세요.'}}}
 };
-const EVENT_ID=(()=>{ const m=location.search.match(/[?&]event=([a-z0-9-]+)/i); return m&&EVENTS[m[1].toLowerCase()]?m[1].toLowerCase():null; })();
+const EVENT_ID=(()=>{ const m=location.search.match(/[?&]event=([a-z0-9-]+)/i); return m&&EVENTS[m[1].toLowerCase()]?m[1].toLowerCase():'hackathon'; })(); // 기본: 2026 포항 MICE 창업 해커톤
 
 // ---------- 장소 ----------
 // kind: sight | food | bar | cafe · v=[바다,맛,이야기,자연] 취향 점수(0~2) · win=[[입장 가능 시각, 마지막 입장·주문]] (분, 자정 이후는 +1440)
@@ -888,7 +889,7 @@ function legText(m){ if(m.kind==='walk') return L(`🚶 Walk ${m.min} min · ${m
   if(m.kind==='taxi') return L(`🚕 Taxi ${m.min} min · about ${won(m.fare)}`,`🚕 택시 ${m.min}분 · 약 ${won(m.fare)}`);
   if(m.kind==='bus') return L(`🚌 Bus ${m.line} · ${m.min} min incl. walking (${stopName(m.from)} → ${stopName(m.to)}) · ${won(m.fare)} — or taxi ${m.taxiMin} min, about ${won(m.taxiFare)}`,
     `🚌 ${m.line}번 버스 · 도보 포함 ${m.min}분 (${stopName(m.from)} → ${stopName(m.to)}) · ${won(m.fare)} — 택시는 ${m.taxiMin}분, 약 ${won(m.taxiFare)}`);
-  return L(`🚌 Bus about ${m.min} min (estimate, check Kakao Map) — or taxi ${m.taxiMin} min, about ${won(m.taxiFare)}`,`🚌 버스 약 ${m.min}분 (추정치, 카카오맵 확인) — 택시는 ${m.taxiMin}분, 약 ${won(m.taxiFare)}`); }
+  return L(`🚌 Bus about ${m.min} min — or taxi ${m.taxiMin} min, about ${won(m.taxiFare)}`,`🚌 버스 약 ${m.min}분 — 택시는 ${m.taxiMin}분, 약 ${won(m.taxiFare)}`); }
 
 // ---------- 코스 계산 ----------
 // T(취향): {vibe:0~3, mood:'calm'|'lively', company:'solo'|'group', drink:bool, food:'seafood'|'meat'|'market'|'light'}
@@ -1017,19 +1018,17 @@ function renderStart(){ rerender=renderStart; const e=EVENTS[S.event];
       <span class="c-scn-trav" style="background-image:${url('c_back_view')}"></span>
     </div>
     <div class="c-st-sheet">
-      ${e?`<button class="c-ticket" id="ch"><span>🎫</span><b>${esc(tx(e.name))}</b>${e.real?'':`<em class="c-fic">${L('Example','예시')}</em>`}<span class="c-chev">${I.chev}</span></button>`:''}
+      ${e?`<p class="c-ticket"><span>🎫</span><b>${esc(tx(e.name))}</b></p>`:''}
       <h1 class="c-display">${L('After the event,<br>take a trip in <em>Pohang</em>','행사 끝나고,<br><em>포항</em> 여행 떠나볼까요?')}</h1>
       <p class="c-lead">${L('Tonight or the day after, we plan a course that fits your free time.','오늘 저녁이든 다음 날이든, 남는 시간에 딱 맞는 코스를 짜 드려요.')}</p>
       <button class="c-btn" id="go">${e?L('Start my trip','포항 여행 시작'):L('Choose my event','내 행사 고르기')}</button>
-      <button class="c-st-about" id="ab">${L('How it works · Sources','어떻게 진행되나요? · 정보 출처')}</button>
+      <button class="c-st-about" id="ab">${L('How it works','어떻게 이용하나요?')}</button>
     </div></section>`;
   $('go').onclick=()=>{SND.play('click');SND.startMusic();track('start',{event:S.event||'none'}); e?renderSetup(true):renderEvents();};
-  if($('ch')) $('ch').onclick=()=>{SND.play('click');renderEvents();};
   $('ab').onclick=()=>{ SND.play('open'); const ov=document.createElement('div'); ov.className='c-ov';
     ov.innerHTML=`<div class="c-sheet c-about" role="dialog" aria-modal="true" aria-labelledby="abt"><div class="c-shbody">
       <h2 id="abt">${L('How it works','이렇게 진행돼요')}</h2>
-      <ol class="c-steps">${FLOW.map(([ic,t,d])=>`<li><span class="c-tile">${ic}</span><span class="c-rt"><b>${esc(tx(t))}</b><small>${esc(tx(d))}</small></span></li>`).join('')}</ol>
-      <p class="c-fine">${L(`Places come from <a href="${MAIN_SITE}" target="_blank" rel="noopener">What's Your Pohang Vibe?</a> and Kakao Map (checked Nov–Dec 2026). Travel times are estimates. Partner places, perks, rewards and the example conference are for this demo.`,`장소 정보는 <a href="${MAIN_SITE}" target="_blank" rel="noopener">What's Your Pohang Vibe?</a>와 카카오맵(2026년 11–12월 확인)을 바탕으로 했어요. 이동 시간은 추정치이며, 제휴 매장·혜택·리워드·예시 학술대회는 시연용입니다.`)}</p></div>
+      <ol class="c-steps">${FLOW.map(([ic,t,d])=>`<li><span class="c-tile">${ic}</span><span class="c-rt"><b>${esc(tx(t))}</b><small>${esc(tx(d))}</small></span></li>`).join('')}</ol></div>
       <div class="c-shbtns one"><button class="c-btn" id="abx">${L('Got it','알겠어요')}</button></div></div>`;
     const close=()=>{SND.play('back');ov.remove();document.body.classList.remove('c-lock');};
     ov.onclick=ev=>{if(ev.target===ov)close()}; ov.querySelector('#abx').onclick=close;
@@ -1119,7 +1118,7 @@ function bindForm(after){
 const topbar=(back,title)=>(document.body.classList.add('clean'),'')+`<header class="c-top">${back?`<button class="c-ib" id="cbk" aria-label="${L('Back','뒤로')}">${I.back}</button>`:`<span class="c-logo"><i aria-hidden="true"></i>Pohang Vibe</span>`}<b class="c-ttl">${title}</b><span class="c-acts"><button type="button" class="c-txtbtn" data-act="lang">${LANG==='ko'?'EN':'한국어'}</button><button type="button" class="c-ib" data-act="snd" aria-label="${L('Sound','소리')}" aria-pressed="${sndIsOn()}">${sndIsOn()?I.sndOn:I.sndOff}</button></span></header>`;
 app.addEventListener('click',ev=>{ const b=ev.target.closest('[data-act]'); if(!b) return;
   if(b.dataset.act==='lang') langBtn.click(); else { document.querySelector('.snd:not(.lang)').click(); b.innerHTML=sndIsOn()?I.sndOn:I.sndOff; b.setAttribute('aria-pressed',String(sndIsOn())); } });
-const evLine=()=>{ const e=EVENTS[S.event]; return e?`<p class="c-eyebrow">${esc(tx(e.name))}${e.real?'':` <em class="c-fic">${L('Example','예시')}</em>`}</p>`:''; };
+const evLine=()=>{ const e=EVENTS[S.event]; return e?`<p class="c-eyebrow">${esc(tx(e.name))}</p>`:''; };
 
 // ---------- STEP 00: 언제·어디서 (행사 정보로 미리 채움) ----------
 function renderSetup(fresh){ rerender=()=>renderSetup(false); const e=EVENTS[S.event];
@@ -1139,7 +1138,7 @@ function renderSetup(fresh){ rerender=()=>renderSetup(false); const e=EVENTS[S.e
   app.querySelectorAll('.c-mode').forEach(b=>b.onclick=()=>{ SND.play('pick'); Object.assign(S,{mode:b.dataset.m},presets(b.dataset.m)); track('mode',{mode:S.mode,event:S.event||'none'}); renderSetup(false); });
   bindForm(()=>renderSetup(false));
   $('nx').onclick=()=>{ SND.play('click'); track('setup_done',{mode:S.mode,event:S.event||'none'}); ans={}; renderQ(0); };
-  $('cbk').onclick=()=>{ SND.play('back'); EVENT_ID?renderStart():renderEvents(); };
+  $('cbk').onclick=()=>{ SND.play('back'); renderStart(); };
   if(fresh) window.scrollTo({top:0}); }
 
 // ---------- STEP 02~04 ----------
@@ -1193,28 +1192,23 @@ function courseBody(r,switched){ const eve=S.mode==='eve';
         <b>${esc(vname(s.id))}${PARTNER.has(s.id)?` <i class="c-pt">${L('Partner','제휴')}</i>`:''}</b>${whyLine(v)}</span><span class="c-chev" aria-hidden="true">${I.chev}</span></button></li>`;}).join('')}
       ${move(r.back)}
       <li class="c-end"><b>${hm(r.end)}</b><span>${esc(tx(en.name))} ${eve?L(`· ${early} min to spare`,`도착 · ${early}분 여유`):L(`· ${hm(S.until)} departure`,`도착 · ${hm(S.until)} 출발`)}</span></li></ol>
-    ${!eve&&early>90?`<p class="c-note">${L(`You arrive ${early} min early. Rest at a café nearby, or start later.`,`${early}분 일찍 도착해요. 근처 카페에서 쉬거나 출발 시각을 늦춰 보세요.`)}</p>`:''}
-    <p class="c-fine">${L('Picked for your answers first; partners only come first when they fit you as well. Partner places and perks are examples. Times are estimates — check hours on Kakao Map.','취향에 맞는 곳을 먼저 고르고, 제휴 매장은 취향이 비슷하게 맞을 때만 앞에 둡니다. 제휴·혜택은 시연용 예시이며, 시간은 추정치이니 영업시간은 카카오맵에서 확인해 주세요.')}</p>`; }
+    ${!eve&&early>90?`<p class="c-note">${L(`You arrive ${early} min early. Rest at a café nearby, or start later.`,`${early}분 일찍 도착해요. 근처 카페에서 쉬거나 출발 시각을 늦춰 보세요.`)}</p>`:''}`; }
 const SKINS=[{e:'🧢',n:{en:'Seagull cap',ko:'갈매기 모자'}},{e:'🧣',n:{en:'Gwamegi scarf',ko:'과메기 목도리'}},{e:'🕶',n:{en:'Steelworks shades',ko:'제철소 선글라스'}},{e:'🦀',n:{en:'Snow crab badge',ko:'대게 배지'}},{e:'🎒',n:{en:'Yeongildae backpack',ko:'영일대 배낭'}}];
 function stampBody(r){ const got=getStamps(), ids=r?r.stops.map(s=>s.id):[];
-  return `<p class="c-lead">${L('Scan the QR at each place to collect a stamp. In this demo, the button stands in for the QR.','방문한 곳에서 QR을 찍으면 스탬프가 쌓여요. 시연에서는 버튼으로 대신해요.')}</p>
+  return `<p class="c-lead">${L('Scan the QR at each place to collect a stamp.','방문한 곳에서 QR을 찍으면 스탬프가 쌓여요.')}</p>
     <div class="c-stamps">${ids.map(id=>{ const on=got.includes(id); return `<div class="c-st${on?' on':''}"><span style="background-image:${url(V[id].art||'ic_wave')}" aria-hidden="true"></span>
       <b>${esc(vname(id))}</b>${on?`<small>✓ ${L('Stamped','적립')}</small>`:`<button class="scan" data-id="${id}">${L('Scan QR','QR 찍기')}</button>`}</div>`;}).join('')}</div>
     <div class="c-card c-char"><span class="c-av lg" style="background-image:${url(TYPEART[typeOf(S.T).id])}" aria-hidden="true"></span>
-      <div><b>${L('My character','내 캐릭터')} <small>${got.length}/${SKINS.length}</small></b><p>${SKINS.map((s,i)=>`<em class="${i<got.length?'on':''}" title="${esc(tx(s.n))}">${i<got.length?s.e:'·'}</em>`).join('')}</p></div></div>
-    <p class="c-fine">${L('In the real service each place shows its own QR, so a stamp proves an actual visit. These visits become the basis for partner fees and the local impact report.','실제 서비스에서는 매장마다 QR을 두므로 스탬프가 실제 방문의 증거가 되고, 제휴 수수료와 지역 경제효과 리포트의 근거가 됩니다.')}</p>
-    ${got.length?`<div class="c-links"><button id="rs">${L('Reset demo stamps','시연 스탬프 초기화')}</button></div>`:''}`; }
+      <div><b>${L('My character','내 캐릭터')} <small>${got.length}/${SKINS.length}</small></b><p>${SKINS.map((s,i)=>`<em class="${i<got.length?'on':''}" title="${esc(tx(s.n))}">${i<got.length?s.e:'·'}</em>`).join('')}</p></div></div>`; }
 function benefitBody(r){ const got=getStamps().length, ids=r?r.stops.map(s=>s.id).filter(id=>PARTNER.has(id)):[];
   const tiers=[[1,{en:'Welcome drink at a partner café',ko:'제휴 카페 웰컴 음료'}],[3,{en:'Pohang local goods voucher',ko:'포항 로컬 굿즈 교환권'}],[5,{en:'Coupon pack for your next visit',ko:'재방문 쿠폰 팩'}]];
-  return `<h2 class="c-h2">${L('Partner perks in your course','내 코스의 제휴 혜택')}<small>${L('Paid by the place · example','매장 부담 · 예시')}</small></h2>
-    ${ids.length?`<div class="c-card c-list">${ids.map(id=>`<div><b>${esc(vname(id))}</b><span>${esc(tx(PERK[V[id].kind]))}</span></div>`).join('')}</div>`:`<p class="c-fine">${L('No partner places in this course — it is built on your taste, not on partnerships.','이번 코스엔 제휴 매장이 없어요. 코스는 제휴가 아니라 취향으로 만들어져요.')}</p>`}
+  return `<h2 class="c-h2">${L('Partner perks in your course','내 코스의 제휴 혜택')}</h2>
+    ${ids.length?`<div class="c-card c-list">${ids.map(id=>`<div><b>${esc(vname(id))}</b><span>${esc(tx(PERK[V[id].kind]))}</span></div>`).join('')}</div>`:`<p class="c-fine">${L('No partner places in this course yet.','이번 코스에는 제휴 매장이 없어요.')}</p>`}
     <button class="c-btn sub" id="pk">${L('Show my guest code','참가자 코드 보기')}</button><p class="c-code" id="pkc" hidden></p>
-    <h2 class="c-h2">${L('Stamp rewards','스탬프 리워드')}<small>${L('Paid by the organizer or city · example','주최사·지자체 부담 · 예시')}</small></h2>
+    <h2 class="c-h2">${L('Stamp rewards','스탬프 리워드')}</h2>
     <div class="c-card c-list">${tiers.map(([n,w])=>`<div class="${got>=n?'on':'off'}"><b>${L(`${n} stamp${n>1?'s':''}`,`스탬프 ${n}개`)}</b><span>${esc(tx(w))}</span>${got>=n?`<em>${L('Unlocked','획득')}</em>`:''}</div>`).join('')}</div>
     <h2 class="c-h2">${S.mode==='eve'?L('Stay one more day?','하루 더 머물러 볼까요?'):L('Stay another night?','하룻밤 더 머물까요?')}</h2>
-    <div class="c-card c-list"><div><b>${L('Partner hotel','제휴 숙소')}</b><span>${L('15% off an extra night · example','1박 연장 15% 할인 · 예시')}</span></div></div>
-    <details class="c-card c-org"><summary>${L('For organizers and the city','주최사·지자체용 안내')}</summary>
-      <p>${L('Each event gets its own page and QR with the venue, dates and hotels filled in. Stamps show where guests actually went and become a local impact report.','행사마다 장소·일정·숙소가 입력된 전용 페이지와 QR을 만들고, 스탬프로 확인된 방문 기록을 지역 경제효과 리포트로 제공합니다.')}</p></details>`; }
+    <div class="c-card c-list"><div><b>${L('Partner hotel','제휴 숙소')}</b><span>${L('15% off an extra night','1박 연장 15% 할인')}</span></div></div>`; }
 function bindCourse(r){
   app.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{ tab=b.dataset.tab; SND.play('click'); track('tab',{tab}); renderCourse(false); });
   app.querySelectorAll('.c-stop [data-p]').forEach(b=>b.onclick=()=>openPlace(b.dataset.p));
@@ -1222,7 +1216,7 @@ function bindCourse(r){
   bindForm(()=>{ adjustOpen=true; renderCourse(false); });
   app.querySelectorAll('.scan').forEach(b=>b.onclick=()=>{ const a=getStamps(); if(!a.includes(b.dataset.id)) a.push(b.dataset.id); setStamps(a); SND.play('stamp'); track('stamp',{item_id:b.dataset.id,event:S.event||'none'}); renderCourse(false); });
   if($('rs')) $('rs').onclick=()=>{ setStamps([]); SND.play('back'); renderCourse(false); };
-  if($('pk')) $('pk').onclick=()=>{ SND.play('result'); const c=$('pkc'); c.innerHTML=`<b>PV-${(S.event||'GUEST').slice(0,4).toUpperCase()}-${Math.floor(1000+Math.random()*9000)}</b><small>${L('Show this at partner places · example','제휴 매장에서 보여 주세요 · 예시')}</small>`; c.hidden=false; track('guest_code',{event:S.event||'none'}); };
+  if($('pk')) $('pk').onclick=()=>{ SND.play('result'); const c=$('pkc'); c.innerHTML=`<b>PV-${(S.event||'GUEST').slice(0,4).toUpperCase()}-${Math.floor(1000+Math.random()*9000)}</b><small>${L('Show this at partner places','제휴 매장에서 보여 주세요')}</small>`; c.hidden=false; track('guest_code',{event:S.event||'none'}); };
   $('cbk').onclick=()=>{ SND.play('back'); renderSetup(false); };
   $('re').onclick=()=>{ SND.play('click'); ans={}; renderQ(0); };
   $('sw').onclick=()=>{ SND.play('click'); const m=S.mode==='eve'?'day':'eve'; Object.assign(S,{mode:m},presets(m)); track('mode',{mode:m,event:S.event||'none'});
@@ -1256,13 +1250,13 @@ function openPlace(id){ const v=V[id], b=v.b||{}, ko=LANG==='ko'; SND.play('open
     <div class="c-shimg${photo?'':' art'}" style="background-image:${photo?`url('${photo.src}')`:url(v.art||'ic_wave')}"><button class="c-ib c-close" aria-label="${L('Close','닫기')}">${I.x}</button></div>
     ${photo?`<p class="c-cap">${esc(photo.credit)} · ${esc(photo.license)}</p>`:''}
     <div class="c-shbody">
-      <p class="c-eyebrow">${KIND[v.kind]||''}${PARTNER.has(id)?` <em class="c-pt">${L('Partner · example','제휴 · 예시')}</em>`:''}</p>
+      <p class="c-eyebrow">${KIND[v.kind]||''}${PARTNER.has(id)?` <em class="c-pt">${L('Partner','제휴')}</em>`:''}</p>
       <h2 id="mt">${esc(vname(id))}</h2><p class="c-alt">${esc(ko?(v.name?v.name.en:b.name):(v.name?v.name.ko:b.nameKo))}</p>
       ${why?`<p class="c-desc">${esc(why)}</p>`:''}
       <div class="c-info">
         ${v.kind!=='sight'?row('🍽',L('What to order','추천 메뉴'),esc(vmenu(id))):''}
         ${row('⭐',L('Kakao Map rating','카카오맵 평점'),esc(rateTxt))}
-        ${row('🕒',L('Hours','영업시간'),esc(hours)+(v.isNew&&v.kind!=='sight'?`<br><small>${L('Days off not checked yet','휴무일은 확인 중')}</small>`:''))}
+        ${row('🕒',L('Hours','영업시간'),esc(hours))}
       </div>
       ${phrase?`<div class="c-phrase"><small>${L('Useful Korean','이럴 때 이렇게 말해요')}</small><b>“${esc(phrase.ko)}”</b><span>${esc(phrase.romanized)} · ${esc(phrase.en)}</span></div>`:''}
     </div>
