@@ -367,3 +367,37 @@ body.clean .game{max-width:480px;margin:0 auto;padding:0;border:0;min-height:100
 
 /* ---------- Passport ---------- */
 .c-st span.emo{display:grid;place-items:center;font-size:26px;background:var(--sun-soft)}
+.c-me .c-tag{margin:2px 0 0;font-size:15px;line-height:1.6;color:var(--sub);max-width:320px}
+
+/* ---------- 취향 테스트 파트 표시 · 유형 결과 ---------- */
+.c-part{font-style:normal;font-family:var(--font);font-size:12px;font-weight:800;letter-spacing:0;margin-left:8px;padding:2px 8px;border-radius:6px;vertical-align:1px}
+.c-part.type{background:var(--sun-soft);color:#9a5b00}
+.c-part.course{background:var(--sky-soft);color:var(--sky)}
+.c-reveal{justify-items:center;text-align:center}
+.c-clear{margin:4px 0 -10px;font-family:var(--px);font-size:16px;letter-spacing:.08em;color:var(--sun-dk);animation:c-blink 1s steps(2) 3}
+@keyframes c-blink{50%{opacity:.25}}
+.c-rv-av{width:150px;height:150px;border:var(--bd);border-radius:28px;background:var(--sky-soft) center bottom/contain no-repeat;image-rendering:pixelated;box-shadow:var(--lift)}
+.c-rv-t{display:grid;gap:2px}
+.c-rv-t h1{margin:2px 0 0;font-size:30px;font-weight:800;letter-spacing:-.03em}
+.c-rv-en{margin:0;font-family:var(--px);font-size:12px;letter-spacing:.06em;color:var(--sky)}
+.c-rv-t .c-lead{margin-top:8px;font-size:15.5px}
+.c-scores,.c-likes{width:100%;box-sizing:border-box;padding:14px 16px;text-align:left;display:grid;gap:8px}
+.c-sc{display:grid;grid-template-columns:118px 1fr 18px;align-items:center;gap:10px;font-size:14px;font-weight:600;color:var(--sub)}
+.c-sc i{height:12px;border:2px solid var(--ink);border-radius:7px;background:var(--card2);overflow:hidden}
+.c-sc b{display:block;height:100%;background:#b9b19b}
+.c-sc em{font-style:normal;font-family:var(--px);font-size:13px;text-align:right}
+.c-sc.on{color:var(--ink);font-weight:800}
+.c-sc.on b{background:var(--sun)}
+.c-likes p:last-child{margin:0;font-size:15px;font-weight:700;color:var(--ink2);line-height:1.6}
+.c-reveal .c-note{text-align:left;width:100%;box-sizing:border-box}
+/* 캐릭터가 잘리지 않도록: 칸 안에 전체가 보이게 */
+.c-av{background-size:contain!important;background-position:center bottom!important;background-color:var(--sky-soft)}
+.c-hero-in .c-av{width:72px;height:72px;border-radius:16px}
+.c-htag{margin:0 0 4px;font-size:13.5px;line-height:1.45;color:#eef1fb}
+.c-hero-in h1{-webkit-line-clamp:2}
+.c-sc em{font-family:var(--font);font-weight:800;font-size:14px;color:var(--ink)}
+.c-hero{height:250px}
+.c-hero:not(.home)::after{background:linear-gradient(180deg,rgba(14,18,38,.05) 0%,rgba(14,18,38,.55) 40%,rgba(14,18,38,.92))}
+.c-heyebrow{color:#ffd56b;text-shadow:0 1px 0 rgba(0,0,0,.4)}
+.c-demo{margin:8px 0 0;font-size:12.5px;line-height:1.45;color:#ffe9a8;opacity:.95}
+.c-passhero p.c-demo{margin:10px 0 0;font-size:12px;font-weight:500;line-height:1.45;color:rgba(255,255,255,.72)}
